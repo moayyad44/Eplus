@@ -21,12 +21,12 @@ export default function Payments() {
       <PageHeader
         title={t('billing.paymentsTitle')}
         subtitle={t('billing.paymentsSubtitle')}
-        actions={<Button variant="outline" onClick={() => list.data && exportCsv('payments', [
+        actions={<Button variant="outline" onClick={async () => exportCsv('payments', [
           { header: t('billing.receiptNumber'), value: (r: Row) => r.receiptNumber }, { header: t('common.date'), value: (r) => fmtDateTime(r.paidAt) },
           { header: t('common.patient'), value: (r) => r.patient.fullName }, { header: t('billing.invoiceNumber'), value: (r) => r.invoice.invoiceNumber },
           { header: t('common.type'), value: (r) => t(`enum.PaymentType.${r.type}`) }, { header: t('common.amount'), value: (r) => num(r.amount) }, { header: t('billing.method'), value: (r) => r.method.name },
           { header: t('billing.reference'), value: (r) => r.reference ?? '' },
-        ], list.data.items)}>{t('common.exportCsv')}</Button>}
+        ], await list.fetchAll())}>{t('common.exportCsv')}</Button>}
       />
       <Card>
         <div className="mb-4 flex flex-wrap items-center gap-2">

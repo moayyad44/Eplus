@@ -24,11 +24,11 @@ export default function Journal() {
         title={t('acc.journal.title')}
         subtitle={t('acc.journal.subtitle')}
         actions={<>
-          {can('accounting.export') && <Button variant="outline" onClick={() => list.data && exportCsv('journal', [
+          {can('accounting.export') && <Button variant="outline" onClick={async () => exportCsv('journal', [
             { header: t('acc.f.number'), value: (r: Row) => r.number }, { header: t('acc.f.date'), value: (r) => r.date }, { header: t('acc.f.jtype'), value: (r) => t(`acc.jtype.${r.type}`) },
             { header: t('acc.f.statement'), value: (r) => r.description }, { header: t('acc.f.reference'), value: (r) => r.reference ?? '' }, { header: t('acc.f.amount'), value: (r) => Number(r.totalDebit).toFixed(3) },
             { header: t('acc.f.status'), value: (r) => t(`acc.status.${r.status}`) }, { header: t('acc.f.createdBy'), value: (r) => r.createdBy ?? '' },
-          ], list.data.items)}>{t('common.exportCsv')}</Button>}
+          ], await list.fetchAll())}>{t('common.exportCsv')}</Button>}
           {can('accounting.journal.create') && <Button icon={<Plus className="h-4 w-4" />} onClick={() => nav('/accounting/journal/new')}>{t('acc.journal.new')}</Button>}
         </>}
       />

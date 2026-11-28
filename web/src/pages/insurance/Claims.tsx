@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Download, Send } from 'lucide-react';
-import { api, type Paged } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApiMutation, usePagedList } from '@/lib/hooks';
 import { exportCsv } from '@/lib/export';
@@ -25,7 +25,7 @@ export default function Claims() {
   const selectable = (r: ClaimRow) => ['DRAFT', 'READY'].includes(r.status);
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const doExport = async () => {
-    const all = await api.get<Paged<ClaimRow>>('/insurance/claims', { ...list.filters, q: list.q, pageSize: 200 });
+    const all = { items: await list.fetchAll() };
     exportCsv('insurance-claims', [
       { header: t('ins.c.number'), value: (r) => r.claimNumber }, { header: t('ins.c.claimDate'), value: (r) => fmtDate(r.createdAt) },
       { header: t('ins.company'), value: (r) => r.company.nameAr }, { header: t('ins.contract'), value: (r) => r.contract.name },

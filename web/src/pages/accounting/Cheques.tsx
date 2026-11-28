@@ -9,7 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { useApiMutation } from '@/lib/hooks';
 import { amt0, today } from '@/lib/accounting';
 import { Badge, Button, Card, CardHeader, DataTable, Dialog, Field, Input, PageHeader, PageLoader, Pagination, SearchInput, Select, Tabs, Textarea } from '@/components/ui';
-import { Money, ReportActions, TreasurySelect, exportXlsx } from './shared';
+import { Money, ReportActions, TreasurySelect, exportXlsx, fetchAll } from './shared';
 
 interface Cheque { id: string; ref: string; direction: 'IN' | 'OUT'; number: string; bankName: string; drawer: string; counterparty: string; dueDate: string; issueDate: string | null; amount: string; status: string; reason: string | null; treasuryId: string | null; fees: string; next: string[] }
 const TONE: Record<string, 'warning' | 'primary' | 'success' | 'neutral' | 'danger' | 'violet'> = {
@@ -47,8 +47,9 @@ function List({ dir, alert }: { dir: 'IN' | 'OUT'; alert: string }) {
   const q = useQuery({ queryKey: ['acc', 'cheques', dir, f], queryFn: () => api.get<Paged<Cheque> & { totalAmount: string }>('/accounting/cheques', { ...f, direction: dir, pageSize: 50 }) });
   const rows = q.data?.items ?? [];
   const selRows = rows.filter((r) => sel.has(r.id));
-  const excel = () => exportXlsx(dir === 'IN' ? t('ao.ch.in') : t('ao.ch.out'), [{ header: t('ao.ch.ref'), key: 'ref' }, { header: t('ao.ch.number'), key: 'number' }, { header: t('ao.ch.bank'), key: 'bankName' }, { header: dir === 'IN' ? t('ao.ch.drawer') : t('ao.ch.payee'), key: 'counterparty' }, { header: t('ao.ch.dueDate'), key: 'dueDate' }, { header: t('acc.f.amount'), key: 'a', money: true }, { header: t('acc.f.status'), key: 's' }],
-    rows.map((r) => ({ ...r, a: Number(r.amount), s: t(`ao.ch.st.${r.status}`) })), ['a']);
+  // Every cheque matching the filters (all pages), not only the 50 on screen.
+  const excel = async () => exportXlsx(dir === 'IN' ? t('ao.ch.in') : t('ao.ch.out'), [{ header: t('ao.ch.ref'), key: 'ref' }, { header: t('ao.ch.number'), key: 'number' }, { header: t('ao.ch.bank'), key: 'bankName' }, { header: dir === 'IN' ? t('ao.ch.drawer') : t('ao.ch.payee'), key: 'counterparty' }, { header: t('ao.ch.dueDate'), key: 'dueDate' }, { header: t('acc.f.amount'), key: 'a', money: true }, { header: t('acc.f.status'), key: 's' }],
+    (await fetchAll<Cheque>('/accounting/cheques', { ...f, direction: dir })).map((r) => ({ ...r, a: Number(r.amount), s: t(`ao.ch.st.${r.status}`) })), ['a']);
   const late = (r: Cheque) => r.dueDate < today() && (['RECEIVED', 'IN_SAFE', 'READY', 'ISSUED', 'DELIVERED', 'DUE'] as string[]).includes(r.status);
   return (
     <Card padded={false}>

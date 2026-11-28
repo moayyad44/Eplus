@@ -56,12 +56,12 @@ function Records() {
   return (
     <>
       <div className="mb-3 flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={() => list.data && exportCsv('attendance', [
+        <Button variant="outline" onClick={async () => exportCsv('attendance', [
           { header: t('common.date'), value: (r: Row) => fmtDay(r.date) }, { header: t('staff.employee'), value: (r) => r.user.fullName }, { header: t('pol.a.job'), value: (r) => r.jobTitle ?? '' }, { header: t('staff.shift'), value: (r) => r.shiftAssignment?.shift.name ?? '' },
           { header: t('pol.a.start'), value: (r) => r.shiftAssignment?.startTime ?? '' }, { header: t('pol.a.end'), value: (r) => r.shiftAssignment?.endTime ?? '' },
           { header: t('staff.checkIn'), value: (r) => fmtTime(r.checkIn) }, { header: t('staff.checkOut'), value: (r) => fmtTime(r.checkOut) }, { header: t('common.status'), value: (r) => t(`pol.st.${r.state}`) },
           { header: t('staff.late'), value: (r) => r.lateMinutes }, { header: t('staff.early'), value: (r) => r.earlyLeaveMinutes }, { header: t('pol.a.overtime'), value: (r) => r.overtimeMinutes }, { header: t('staff.worked'), value: (r) => (r.workedMinutes / 60).toFixed(1) }, { header: t('pol.a.review'), value: (r) => t(`pol.rv.${r.review}`) },
-        ], list.data.items)}>{t('common.exportCsv')}</Button>
+        ], await list.fetchAll())}>{t('common.exportCsv')}</Button>
         {manage && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setRec(true)}>{t('staff.record')}</Button>}
       </div>
       {totals && (

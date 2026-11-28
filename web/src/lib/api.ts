@@ -75,3 +75,14 @@ export interface Paged<T> {
   pageSize: number;
   pageCount: number;
 }
+
+/** Every row of a paged list, page after page (for exporting what the filters show, not just one page). */
+export async function fetchAllPages<T>(url: string, q: Record<string, string | number | boolean | undefined> = {}) {
+  const out: T[] = [];
+  for (let page = 1; page <= 250; page++) {
+    const r = await api.get<{ items: T[]; pageCount: number }>(url, { ...q, page, pageSize: 200 } as never);
+    out.push(...r.items);
+    if (page >= r.pageCount) break;
+  }
+  return out;
+}

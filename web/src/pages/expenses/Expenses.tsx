@@ -30,11 +30,11 @@ export default function Expenses() {
         subtitle={t('expenses.subtitle')}
         actions={
           <>
-            <Button variant="outline" onClick={() => list.data && exportCsv('expenses', [
+            <Button variant="outline" onClick={async () => exportCsv('expenses', [
               { header: t('expenses.date'), value: (r: Row) => fmtDay(r.expenseDate) }, { header: t('expenses.category'), value: (r) => r.category.name },
               { header: t('expenses.description'), value: (r) => r.description }, { header: t('expenses.amount'), value: (r) => num(r.amount) },
               { header: t('expenses.method'), value: (r) => r.paymentMethod?.name ?? '' }, { header: t('expenses.reference'), value: (r) => r.reference ?? '' },
-            ], list.data.items)}>{t('common.exportCsv')}</Button>
+            ], await list.fetchAll())}>{t('common.exportCsv')}</Button>
             {can('expenses.manage') && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setEdit({ expenseDate: ymd() })}>{t('expenses.new')}</Button>}
           </>
         }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
-import { api, ApiError, type Paged } from './api';
+import { api, ApiError, fetchAllPages, type Paged } from './api';
 
 /** List state (page / search / sort / filters) + the paged query. */
 export function usePagedList<T, F extends Record<string, string | number | boolean | undefined> = Record<string, never>>(
@@ -24,7 +24,9 @@ export function usePagedList<T, F extends Record<string, string | number | boole
   const setSearch = useCallback((v: string) => { setQ(v); setPage(1); }, []);
   const setSort = useCallback((s: { sort?: string; order: 'asc' | 'desc' }) => { setSortState(s); setPage(1); }, []);
   const setFilters = useCallback((f: Partial<F>) => { setFiltersState((prev) => ({ ...prev, ...f })); setPage(1); }, []);
-  return { query, data: query.data, page, setPage, q, setSearch, sort, setSort, filters, setFilters, pageSize };
+  /** Every row matching the current search, sort and filters (all pages) — for exports. */
+  const fetchAll = useCallback(() => fetchAllPages<T>(url, { q, ...sort, ...filters } as never), [url, q, sort, filters]);
+  return { query, data: query.data, page, setPage, q, setSearch, sort, setSort, filters, setFilters, pageSize, fetchAll };
 }
 
 /** Mutation with standard toasts and cache invalidation. Field errors are exposed for forms. */

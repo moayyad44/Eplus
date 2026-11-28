@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Download, FilePlus2 } from 'lucide-react';
-import { api, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { usePagedList } from '@/lib/hooks';
 import { exportCsv } from '@/lib/export';
@@ -20,7 +19,7 @@ export default function Invoices() {
   const list = usePagedList<Row, { status?: string; doctorId?: string; from?: string; to?: string; noVisit?: string }>('invoices', '/billing/invoices', { sort: 'createdAt', filters: presetRange('month') });
   const sums = (list.data as unknown as { sums?: { total: number; paidAmount: number; balance: number } })?.sums;
   const doExport = async () => {
-    const all = await api.get<Paged<Row>>('/billing/invoices', { ...list.filters, q: list.q, pageSize: 200 });
+    const all = { items: await list.fetchAll() };
     exportCsv('invoices', [
       { header: t('billing.invoiceNumber'), value: (r) => r.invoiceNumber ?? '' }, { header: t('common.date'), value: (r) => fmtDate(r.issuedAt ?? r.createdAt) },
       { header: t('common.patient'), value: (r) => r.patient.fullName }, { header: t('common.doctor'), value: (r) => r.doctor?.fullName ?? '' },

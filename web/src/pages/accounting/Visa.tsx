@@ -9,7 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { useApiMutation } from '@/lib/hooks';
 import { amt0, today } from '@/lib/accounting';
 import { Badge, Button, Card, CardHeader, DataTable, Dialog, Field, Input, PageHeader, Pagination, SearchInput, Select, StatCard, Tabs, useConfirm } from '@/components/ui';
-import { Money, ReportActions, TreasurySelect, exportXlsx } from './shared';
+import { Money, ReportActions, TreasurySelect, exportXlsx, fetchAll } from './shared';
 
 interface Txn { id: string; date: string; amount: string; settled: string; remaining: number; posReference: string | null; terminal: string | null; invoiceNumber: string | null; patientName: string | null; recordedBy: string | null; status: string; notes: string | null; ageDays: number; late: boolean; sourceType: string; lines: { amount: string; settlement: { id: string; number: string; date: string; status: string } }[] }
 interface Summary { notReached: number; notReachedCount: number; late: number; lateCount: number; lateDays: number; reached: number; settledGross: number; fees: number; settlements: number; review: number; cancelledOrRefunded: number }
@@ -55,8 +55,9 @@ function Transactions({ open, late, manage }: { open: boolean; late: boolean; ma
   const review = useApiMutation((v: { id: string; review: boolean; note: string }) => api.post(`/accounting/visa/transactions/${v.id}/review`, v), { invalidate: [['acc']] });
   const chosen = Object.entries(pick).filter(([, a]) => a > 0);
   const gross = chosen.reduce((s, [, a]) => s + a, 0);
-  const excel = () => exportXlsx(t('ao.visa.title'), [{ header: t('ao.date'), key: 'd' }, { header: t('ao.visa.ref'), key: 'posReference' }, { header: t('ao.visa.invoice'), key: 'invoiceNumber' }, { header: t('ao.visa.patient'), key: 'patientName' }, { header: t('acc.f.amount'), key: 'a', money: true }, { header: t('ao.visa.remaining'), key: 'remaining', money: true }, { header: t('acc.f.status'), key: 's' }],
-    (q.data?.items ?? []).map((x) => ({ ...x, d: x.date.slice(0, 10), a: Number(x.amount), s: t(`ao.visa.st.${x.status}`) })), ['a', 'remaining']);
+  // Every card payment matching the filters (all pages), not only the page on screen.
+  const excel = async () => exportXlsx(t('ao.visa.title'), [{ header: t('ao.date'), key: 'd' }, { header: t('ao.visa.ref'), key: 'posReference' }, { header: t('ao.visa.invoice'), key: 'invoiceNumber' }, { header: t('ao.visa.patient'), key: 'patientName' }, { header: t('acc.f.amount'), key: 'a', money: true }, { header: t('ao.visa.remaining'), key: 'remaining', money: true }, { header: t('acc.f.status'), key: 's' }],
+    (await fetchAll<Txn>('/accounting/visa/transactions', { ...params, pageSize: undefined })).map((x) => ({ ...x, d: x.date.slice(0, 10), a: Number(x.amount), s: t(`ao.visa.st.${x.status}`) })), ['a', 'remaining']);
   return (
     <Card padded={false}>
       <div className="flex flex-wrap items-end gap-2 p-4 print:hidden">

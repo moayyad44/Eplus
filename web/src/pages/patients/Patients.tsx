@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Download, UserPlus } from 'lucide-react';
-import { api, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { usePagedList } from '@/lib/hooks';
 import { exportCsv } from '@/lib/export';
@@ -18,7 +17,7 @@ export default function Patients() {
   const [creating, setCreating] = useState(false);
   const list = usePagedList<PatientLite, { gender?: string }>('patients', '/patients', { sort: 'createdAt' });
   const doExport = async () => {
-    const all = await api.get<Paged<PatientLite>>('/patients', { q: list.q, pageSize: 200, ...list.sort, ...list.filters });
+    const all = { items: await list.fetchAll() };
     exportCsv('patients', [
       { header: t('patients.fileNumber'), value: (p) => p.fileNumber }, { header: t('patients.fullName'), value: (p) => p.fullName },
       { header: t('patients.phone'), value: (p) => p.phone }, { header: t('patients.gender'), value: (p) => t(`enum.Gender.${p.gender}`) },

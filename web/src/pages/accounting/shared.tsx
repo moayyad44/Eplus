@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Download, Printer } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/api';
+import { api, fetchAllPages } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAccounts } from '@/lib/accounting';
 import { Button, Select } from '@/components/ui';
@@ -31,15 +31,7 @@ export function TreasurySelect({ value, onChange, kind, placeholder, className }
 }
 
 /** Every row of a paged list (for exporting what the filters show, not just the current page). */
-export async function fetchAll<T>(url: string, q: Record<string, string | number | boolean | undefined>) {
-  const out: T[] = [];
-  for (let page = 1; page <= 100; page++) {
-    const r = await api.get<{ items: T[]; pageCount: number }>(url, { ...q, page, pageSize: 200 });
-    out.push(...r.items);
-    if (page >= r.pageCount) break;
-  }
-  return out;
-}
+export const fetchAll = <T,>(url: string, q: Record<string, string | number | boolean | undefined>) => fetchAllPages<T>(url, q);
 
 export interface XCol { header: string; key: string; money?: boolean; date?: boolean }
 /** Real .xlsx made by the server (Arabic, right to left, totals) from the rows on screen. */

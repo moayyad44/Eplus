@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeftRight, Plus, Truck, Warehouse as WarehouseIcon } from 'lucide-react';
-import { api, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { usePagedList } from '@/lib/hooks';
 import { useCatalog } from '@/lib/catalogs';
@@ -38,7 +37,7 @@ export default function Items() {
           <>
             <Button variant="outline" icon={<WarehouseIcon className="h-4 w-4" />} onClick={() => nav('/inventory/warehouses')}>{t('nav.warehouses')}</Button>
             {can('inventory.transfer') && <Button variant="outline" icon={<Truck className="h-4 w-4" />} onClick={() => nav('/inventory/transfers/new')}>{t('inventory.tr.new')}</Button>}
-            <Button variant="outline" onClick={async () => { const all = await api.get<Paged<Item>>('/inventory/items', { ...list.filters, pageSize: 200 }); exportCsv('inventory', [
+            <Button variant="outline" onClick={async () => { const all = { items: await list.fetchAll() }; exportCsv('inventory', [
               { header: t('inventory.sku'), value: (r: Item) => r.sku }, { header: t('inventory.name'), value: (r) => r.name }, { header: t('inventory.category'), value: (r) => r.category?.name ?? '' },
               { header: t('inventory.quantity'), value: (r) => num(r.quantity) }, ...(inWh ? [{ header: t('inventory.inWarehouse'), value: (r: Item) => num(r.warehouseQuantity ?? 0) }] : []), { header: t('inventory.minQuantity'), value: (r) => num(r.minQuantity) }, { header: t('inventory.purchasePrice'), value: (r) => num(r.purchasePrice) },
               { header: t('inventory.expiryDate'), value: (r) => fmtDay(r.expiryDate) }, { header: t('inventory.batch'), value: (r) => r.batchNumber ?? '' }, { header: t('inventory.location'), value: (r) => r.location ?? '' },

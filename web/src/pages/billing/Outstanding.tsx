@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Download, Printer, Wallet } from 'lucide-react';
-import { api, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { usePagedList } from '@/lib/hooks';
 import { exportCsv } from '@/lib/export';
@@ -21,7 +20,7 @@ export default function Outstanding() {
   const list = usePagedList<Row, { minAgeDays?: number }>('invoices-outstanding', '/billing/invoices/outstanding', { sort: 'issuedAt', order: 'asc' });
   const sums = (list.data as unknown as { sums?: { balance: number; total: number } })?.sums;
   const doExport = async () => {
-    const all = await api.get<Paged<Row>>('/billing/invoices/outstanding', { pageSize: 200, ...list.filters });
+    const all = { items: await list.fetchAll() };
     exportCsv('outstanding-invoices', [
       { header: t('common.patient'), value: (r) => r.patient.fullName }, { header: t('common.phone'), value: (r) => r.patient.phone },
       { header: t('billing.invoiceNumber'), value: (r) => r.invoiceNumber }, { header: t('common.date'), value: (r) => fmtDate(r.issuedAt) },

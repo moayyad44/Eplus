@@ -21,12 +21,12 @@ export default function Transactions() {
       <PageHeader
         title={t('inventory.movements')}
         subtitle={t('inventory.movementsSubtitle')}
-        actions={<Button variant="outline" onClick={() => list.data && exportCsv('inventory-movements', [
+        actions={<Button variant="outline" onClick={async () => exportCsv('inventory-movements', [
           { header: t('common.date'), value: (r: Row) => fmtDateTime(r.createdAt) }, { header: t('inventory.name'), value: (r) => r.item.name },
           { header: t('inventory.warehouse'), value: (r) => r.warehouse?.name ?? '' }, { header: t('inventory.movementType'), value: (r) => t(`enum.InventoryTxnType.${r.type}`) }, { header: t('inventory.movementQty'), value: (r) => num(r.quantity) },
           { header: `${t('inventory.balanceAfter')} (${t('inventory.warehouse')})`, value: (r) => (r.warehouseBalanceAfter != null ? num(r.warehouseBalanceAfter) : '') },
           { header: `${t('inventory.balanceAfter')} (${t('inventory.total')})`, value: (r) => num(r.balanceAfter) }, { header: t('inventory.reason'), value: (r) => r.reason ?? '' }, { header: t('common.user'), value: (r) => r.userName ?? '' },
-        ], list.data.items)}>{t('common.exportCsv')}</Button>}
+        ], await list.fetchAll())}>{t('common.exportCsv')}</Button>}
       />
       <Card>
         <div className="mb-4 flex flex-wrap items-center gap-2">
