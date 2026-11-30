@@ -59,6 +59,20 @@ describe('one receivable account per insurance company', () => {
     expect([credit.accountId, Number(credit.credit), credit.partyId]).toEqual([(await loadMapping()).insurer(falcon), 75, falcon]);
   });
 
+  it('the account chosen on the company screen is used, and no other account is created for it', async () => {
+    const own = await prisma.account.create({ data: { code: '119950', name: 'ذمم شركة الفهد (حسابي)', type: 'ASSET', nature: 'DEBIT', parentId: group.id } });
+    const before = await prisma.account.count({ where: { parentId: group.id } });
+    const c = await admin.post('/api/insurance/companies', { nameAr: 'الفهد للتأمين', accountId: own.id });
+    expect(c.status, JSON.stringify(c.body)).toBe(201);
+    expect(await prisma.account.count({ where: { parentId: group.id } })).toBe(before);
+    expect((await loadMapping()).insurer(c.body.id)).toBe(own.id);
+    // changed later from the same screen
+    const u = await admin.put(`/api/insurance/companies/${c.body.id}`, { nameAr: 'الفهد للتأمين', accountId: preset.id });
+    expect(u.status, JSON.stringify(u.body)).toBe(200);
+    expect((await loadMapping()).insurer(c.body.id)).toBe(preset.id);
+    expect((await admin.put(`/api/insurance/companies/${c.body.id}`, { nameAr: 'الفهد للتأمين', accountId: group.id })).status).toBe(400); // a main account is refused
+  });
+
   it('the settings screen lists every company with its account; a group account cannot be chosen', async () => {
     const cfg = (await admin.get('/api/accounting/link/config')).body;
     expect(cfg.insurers.find((x: { id: string }) => x.id === eagle)).toMatchObject({ accountId: preset.id });

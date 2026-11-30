@@ -127,6 +127,25 @@ export async function pinMappings(db: Db = prisma) {
   return value;
 }
 
+/**
+ * Sets (or removes, with null) the account of one item from the screen where the item is created or edited — an
+ * insurance company, a payment method, an expense category. Merged into the accounting settings; sub-accounts only.
+ */
+export async function setMapping(db: Db, map: 'insuranceAccounts' | 'methodAccounts' | 'expenseAccounts', key: string, accountId: string | null) {
+  const cfg = await getSetting('accounting', db);
+  if (accountId) {
+    const a = await db.account.findUnique({ where: { id: accountId } });
+    if (!a) throw Object.assign(new Error('الحساب المختار غير موجود'), { status: 400 });
+    if (a.isGroup) throw Object.assign(new Error(`«${a.name}» حساب رئيسي؛ اختر حساباً فرعياً`), { status: 400 });
+    if (!a.isActive) throw Object.assign(new Error(`الحساب «${a.name}» موقوف`), { status: 400 });
+  }
+  const next: Record<string, string> = { ...cfg[map] };
+  if (accountId) next[key] = accountId; else delete next[key];
+  if (JSON.stringify(next) === JSON.stringify(cfg[map])) return false;
+  await db.setting.update({ where: { key: 'accounting' }, data: { value: { ...cfg, [map]: next } } });
+  return true;
+}
+
 export async function loadMapping(db: Db = prisma) {
   const cfg = await pinMappings(db);
   const insBase = await insuranceBase(db, cfg);

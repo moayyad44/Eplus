@@ -10,8 +10,8 @@ import { requireAnyPerm, requirePerm } from '../../middleware/auth';
 import { nextCounter, pad } from '../../lib/counters';
 import { dateOnly } from '../../lib/dates';
 import { D } from '../../lib/money';
-import type { Ctx } from '../../auth/context';
-import { ensureInsuranceAccounts } from '../accounting/link';
+import { can, type Ctx } from '../../auth/context';
+import { ensureInsuranceAccounts, retryFailed, setMapping } from '../accounting/link';
 import { annualUsage, daysToExpiry, effectiveStatus, usableMembership } from './coverage';
 
 export const insuranceRouter = Router();
@@ -41,6 +41,8 @@ const companyBody = z.object({
   einvoiceMode: z.enum(['PATIENT_SHARE', 'FULL_TO_PATIENT', 'PATIENT_AND_COMPANY', 'NONE']).default('NONE'),
   isActive: z.boolean().default(true),
   notes: nullableStr(1000),
+  /** Its receivable account in the books (users holding the accounting settings permission only). */
+  accountId: z.string().uuid().nullable().optional(),
 });
 
 insuranceRouter.get(
@@ -78,11 +80,13 @@ insuranceRouter.post(
   '/companies',
   requirePerm('insurance.company.manage'),
   ah(async (req, res) => {
-    const body = parse(companyBody, req.body);
+    const { accountId, ...body } = parse(companyBody, req.body);
     const c = await prisma.$transaction(async (tx) => {
       const code = body.code || `IC-${pad(await nextCounter(tx, 'insurance-company'), 3)}`;
       if (await tx.insuranceCompany.findUnique({ where: { code } })) throw badRequest('رمز الشركة مستخدم');
       const created = await tx.insuranceCompany.create({ data: { ...body, code } });
+      // The account chosen with the company (so no other account is created for it).
+      if (accountId !== undefined && can(req.ctx, 'accounting.settings')) await setMapping(tx, 'insuranceAccounts', created.id, accountId).catch((e) => { throw badRequest(e.message); });
       await audit(tx, req.ctx, { action: 'insurance.company.create', entityType: 'insurance_company', entityId: created.id, summary: `إضافة شركة التأمين ${created.nameAr}`, after: created });
       return created;
     });
@@ -96,16 +100,19 @@ insuranceRouter.put(
   '/companies/:id',
   requirePerm('insurance.company.manage'),
   ah(async (req, res) => {
-    const body = parse(companyBody, req.body);
+    const { accountId, ...body } = parse(companyBody, req.body);
+    let remapped = false;
     const c = await prisma.$transaction(async (tx) => {
       const before = await tx.insuranceCompany.findUnique({ where: { id: req.params.id } });
       if (!before) throw notFound();
       const code = body.code || before.code;
       if (code !== before.code && (await tx.insuranceCompany.findUnique({ where: { code } }))) throw badRequest('رمز الشركة مستخدم');
       const updated = await tx.insuranceCompany.update({ where: { id: before.id }, data: { ...body, code } });
+      if (accountId !== undefined && can(req.ctx, 'accounting.settings')) remapped = await setMapping(tx, 'insuranceAccounts', before.id, accountId).catch((e) => { throw badRequest(e.message); });
       await audit(tx, req.ctx, { action: 'insurance.company.update', entityType: 'insurance_company', entityId: before.id, summary: `تعديل شركة التأمين ${updated.nameAr}`, before, after: updated });
       return updated;
     });
+    if (remapped) await retryFailed().catch((e) => console.error('[accounting link]', e));
     res.json(c);
   }),
 );

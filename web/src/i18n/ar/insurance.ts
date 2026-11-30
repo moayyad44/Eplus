@@ -11,7 +11,7 @@ export default {
     alerts: 'تنبيهات التأمين',
 
     // company / contract fields
-    f: {
+    f: { accountAuto: 'يُنشأ حساب فرعي للشركة تلقائياً (أو اختر حساباً)', accountNewHint: 'اتركه فارغاً ليُنشئ النظام المحاسبي حساب ذمم خاصاً بالشركة تحت «ذمم شركات التأمين»، أو اختر حساباً موجوداً',
       nameAr: 'الاسم بالعربي', nameEn: 'الاسم بالإنجليزي', code: 'الرمز', phone: 'الهاتف', email: 'البريد الإلكتروني', address: 'العنوان', contactPerson: 'جهة الاتصال',
       contractNumber: 'رقم العقد', contractStart: 'بداية العقد', contractEnd: 'نهاية العقد', openingBalance: 'رصيد افتتاحي (مستحق قبل البرنامج)', notes: 'ملاحظات', isActive: 'فعالة',
       name: 'اسم العقد / البرنامج', startDate: 'تاريخ البداية', endDate: 'تاريخ النهاية', terms: 'شروط العقد', coveragePercent: 'نسبة التغطية الافتراضية %',

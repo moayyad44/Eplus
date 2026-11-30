@@ -7,6 +7,8 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApiMutation } from '@/lib/hooks';
 import { Badge, Button, Card, Checkbox, DataTable, Dialog, Field, IconButton, Input, SearchInput, Select, Textarea, useConfirm, type Column } from '@/components/ui';
+import { useAccounts } from '@/lib/accounting';
+import { AccountPicker, useLinkConfig } from '../accounting/shared';
 
 export interface FieldDef {
   key: string;
@@ -24,6 +26,16 @@ export interface FieldDef {
 
 type Row = Record<string, unknown> & { isActive?: boolean };
 
+/** The item's account in the books, chosen where the item is created (accounting settings holders only). */
+export interface AccountLink { map: 'expenseAccounts' | 'methodAccounts'; list: 'expenses' | 'methods'; types?: string[] }
+
+function AccountCell({ id }: { id: string | null }) {
+  const { t } = useTranslation();
+  const accounts = useAccounts();
+  const a = accounts.data?.find((x) => x.id === id);
+  return a ? <span className="text-xs"><span className="font-mono">{a.code}</span> {a.name}</span> : <span className="rounded bg-danger-50 px-1.5 text-[11px] font-semibold text-danger-700">{t('acc.settings.unmapped')}</span>;
+}
+
 /** A drop-down filter above the list, applied on the loaded rows. */
 export interface FilterDef {
   key: string;
@@ -33,7 +45,7 @@ export interface FilterDef {
 }
 
 /** Generic settings list editor over /settings/<path>: list, search, add, edit, (de)activate. */
-export function CatalogEditor({ path, idKey = 'id', fields, columns, title, searchable, filters = [] }: { path: string; idKey?: string; fields: FieldDef[]; columns: Column<Row>[]; title?: ReactNode; searchable?: boolean; filters?: FilterDef[] }) {
+export function CatalogEditor({ path, idKey = 'id', fields, columns, title, searchable, filters = [], account }: { path: string; idKey?: string; fields: FieldDef[]; columns: Column<Row>[]; title?: ReactNode; searchable?: boolean; filters?: FilterDef[]; account?: AccountLink }) {
   const { t } = useTranslation();
   const { can } = useAuth();
   const editable = can('settings.manage');
@@ -44,8 +56,13 @@ export function CatalogEditor({ path, idKey = 'id', fields, columns, title, sear
   const list = useQuery({ queryKey: ['catalog', path, 'all', q], queryFn: () => api.get<Row[]>(`/settings/${path}`, { all: 'true', q: q || undefined, limit: 500 }) });
   const [edit, setEdit] = useState<Row | null>(null);
   const [form, setForm] = useState<Record<string, string | boolean>>({});
+  const canAcc = !!account && can('accounting.settings');
+  const link = useLinkConfig(canAcc);
+  const accountOf = (id: unknown) => (account && link.data?.[account.list].find((x) => x.id === id)?.accountId) || '';
+  const [acc, setAcc] = useState('');
   const open = (row: Row | null) => {
     setEdit(row ?? {});
+    setAcc(row ? accountOf(row[idKey]) : '');
     setMissing([]);
     setForm(Object.fromEntries(fields.map((f) => {
       const raw = row?.[f.key];
@@ -53,15 +70,19 @@ export function CatalogEditor({ path, idKey = 'id', fields, columns, title, sear
     })));
   };
   const isNew = edit && edit[idKey] === undefined;
-  const save = useApiMutation(() => {
+  const save = useApiMutation(async () => {
     const body: Record<string, unknown> = {};
     for (const f of fields) {
       const v = form[f.key];
       if (f.lockOnEdit && !isNew) continue;
       body[f.key] = f.toApi ? f.toApi(v) : f.type === 'number' ? (v === '' ? undefined : Number(v)) : f.type === 'checkbox' ? Boolean(v) : v === '' ? null : v;
     }
-    return isNew ? api.post(`/settings/${path}`, body) : api.put(`/settings/${path}/${encodeURIComponent(String(edit![idKey]))}`, body);
-  }, { invalidate: [['catalog']], onSuccess: () => setEdit(null) });
+    const saved = await (isNew ? api.post<Row>(`/settings/${path}`, body) : api.put<Row>(`/settings/${path}/${encodeURIComponent(String(edit![idKey]))}`, body));
+    // Its account in the books, saved with it (merged into the accounting settings; a cleared choice removes it).
+    const id = isNew ? saved?.[idKey] : edit![idKey];
+    if (canAcc && id && acc !== (isNew ? '' : accountOf(edit![idKey]))) await api.put('/accounting/settings', { [account!.map]: { [String(id)]: acc || null } });
+    return saved;
+  }, { invalidate: [['catalog'], ['acc']], onSuccess: () => setEdit(null) });
   // Required fields are checked here so the user gets a clear Arabic message instead of a validation error from the server.
   const [missing, setMissing] = useState<string[]>([]);
   const submit = () => {
@@ -104,6 +125,7 @@ export function CatalogEditor({ path, idKey = 'id', fields, columns, title, sear
         rowClassName={(r) => (r.isActive === false ? 'opacity-50' : undefined)}
         columns={[
           ...columns,
+          ...(canAcc ? [{ key: '_acc', header: t('acc.settings.accountField'), cell: (r: Row) => <AccountCell id={accountOf(r[idKey]) || null} /> }] : []),
           { key: '_active', header: t('common.status'), cell: (r) => (editable ? <button title={t('settings.statusHint')} onClick={() => toggle.mutate(r)}><Badge tone={r.isActive === false ? 'neutral' : 'success'}>{r.isActive === false ? t('common.inactive') : t('common.active')}</Badge></button> : <Badge tone={r.isActive === false ? 'neutral' : 'success'}>{r.isActive === false ? t('common.inactive') : t('common.active')}</Badge>) },
           ...(editable ? [{ key: '_e', header: '', cell: (r: Row) => (
             <div className="flex gap-0.5">
@@ -134,6 +156,11 @@ export function CatalogEditor({ path, idKey = 'id', fields, columns, title, sear
               </Field>
             );
           })}
+          {canAcc && (
+            <Field label={t('acc.settings.accountField')} hint={t('acc.settings.accountFieldHint')} className="sm:col-span-2">
+              <AccountPicker value={acc} onChange={setAcc} types={account!.types} placeholder={t('acc.settings.unmappedPick')} />
+            </Field>
+          )}
         </div>
       </Dialog>
     </Card>

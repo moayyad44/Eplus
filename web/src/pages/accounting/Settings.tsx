@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next';
 
 import { api } from '@/lib/api';
 import { useApiMutation } from '@/lib/hooks';
-import { useAccounts, type AccountRow } from '@/lib/accounting';
+import { useAccounts } from '@/lib/accounting';
 import { Button, Card, CardHeader, Checkbox, Field, Input, PageHeader, PageLoader, Select, useConfirm } from '@/components/ui';
+import { AccountPicker } from './shared';
 
 interface Cfg { requireApproval: boolean; requireReason: boolean; startDate: string | null; inventoryMethod: 'PERPETUAL' | 'PERIODIC'; accountMap: Record<string, string | null>; methodAccounts: Record<string, string | null>; expenseAccounts: Record<string, string | null>; revenueAccounts: Record<string, string | null>; insuranceAccounts: Record<string, string | null> }
 interface LinkCfg {
@@ -28,13 +29,11 @@ export default function AccountingSettings() {
   useEffect(() => { if (q.data) { setV(q.data); setStart(q.data.startDate ?? ''); } }, [q.data]);
   const save = useApiMutation((body: Partial<Cfg>) => api.put<Cfg>('/accounting/settings', body), { invalidate: [['acc']], success: t('acc.settings.saved') });
   if (!v || !link.data || !accounts.data) return <PageLoader />;
-  const leafs = accounts.data.filter((a) => !a.isGroup && a.isActive);
   const name = (id: string | null) => { const a = accounts.data!.find((x) => x.id === id); return a ? `${a.code} ${a.name}` : '—'; };
+  // Searchable (by code or name); cleared = the default account, or «not mapped» for payment methods and expense categories.
   const pick = (map: MapKey, key: string, current: string | null, types?: string[]) => (
-    <Select value={v[map][key] ?? ''} onChange={(e) => setV({ ...v, [map]: { ...v[map], [key]: e.target.value || null } })} className="!h-9">
-      <option value="">{map === 'methodAccounts' || map === 'expenseAccounts' ? t('acc.settings.unmappedPick') : `${t('acc.settings.default')}: ${name(v[map][key] ? null : current)}`}</option>
-      {(types ? leafs.filter((a) => types.includes(a.type)) : leafs).map((a: AccountRow) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
-    </Select>
+    <AccountPicker value={v[map][key] ?? ''} onChange={(x) => setV({ ...v, [map]: { ...v[map], [key]: x || null } })} types={types}
+      placeholder={map === 'methodAccounts' || map === 'expenseAccounts' ? t('acc.settings.unmappedPick') : `${t('acc.settings.default')}: ${name(current)}`} />
   );
   // A payment method / expense category without its own account: its operations wait («متعثرة») until it is mapped.
   const label = (text: string, map: MapKey, key: string, current: string | null) => (v[map][key] || (v[map][key] === undefined && current) ? text : <span className="flex items-center gap-2">{text}<span className="rounded bg-danger-50 px-1.5 text-[11px] font-semibold text-danger-700">{t('acc.settings.unmapped')}</span></span>);
@@ -77,7 +76,7 @@ export default function AccountingSettings() {
             </section>
             <section>
               <h3 className="mb-2 font-bold text-primary-800">{t('acc.settings.expenses')}</h3>
-              <div className="space-y-2">{link.data.expenses.map((x) => <Field key={x.id} label={label(x.name, 'expenseAccounts', x.id, x.accountId)}>{pick('expenseAccounts', x.id, x.accountId, ['EXPENSE', 'ASSET', 'LIABILITY'])}</Field>)}</div>
+              <div className="space-y-2">{link.data.expenses.map((x) => <Field key={x.id} label={label(x.name, 'expenseAccounts', x.id, x.accountId)}>{pick('expenseAccounts', x.id, x.accountId)}</Field>)}</div>
               <h3 className="mb-2 mt-5 font-bold text-primary-800">{t('acc.settings.roles')}</h3>
               <div className="space-y-2">{link.data.roles.map((r) => <Field key={r.key} label={t(`acc.settings.role.${r.key}`)}>{pick('accountMap', r.key, r.accountId)}</Field>)}</div>
             </section>

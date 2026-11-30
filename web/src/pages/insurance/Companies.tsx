@@ -8,6 +8,7 @@ import { useApiMutation } from '@/lib/hooks';
 import { fmtDate, money } from '@/lib/format';
 import { useInsuranceCompanies, type Company } from '@/lib/insurance';
 import { Badge, Button, Card, Checkbox, Select, DataTable, Dialog, Field, Input, PageHeader, Textarea } from '@/components/ui';
+import { AccountPicker, useLinkConfig } from '../accounting/shared';
 
 export default function Companies() {
   const { t } = useTranslation();
@@ -50,12 +51,21 @@ export function CompanyDialog({ company, onClose }: { company: Company | null; o
     taxNumber: company?.taxNumber ?? '', einvoiceMode: company?.einvoiceMode ?? 'NONE',
   });
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
+  // Its receivable account in the books, chosen here (accounting settings holders only). Left empty on a new company,
+  // the books give it its own sub-account when the insurance receivable has one per company.
+  const { can } = useAuth();
+  const canAcc = can('accounting.settings');
+  const link = useLinkConfig(canAcc);
+  const current = (company && link.data?.insurers.find((x) => x.id === company.id)?.accountId) || '';
+  const [acc, setAcc] = useState<string | null>(null);
+  const accValue = acc ?? current;
   const save = useApiMutation(
     () => {
-      const body = { ...v, contractStart: v.contractStart || null, contractEnd: v.contractEnd || null };
+      const accountId = canAcc && acc !== null && acc !== current ? acc || null : undefined;
+      const body = { ...v, contractStart: v.contractStart || null, contractEnd: v.contractEnd || null, accountId };
       return company ? api.put(`/insurance/companies/${company.id}`, body) : api.post('/insurance/companies', body);
     },
-    { invalidate: [['insurance']], onSuccess: onClose },
+    { invalidate: [['insurance'], ['acc']], onSuccess: onClose },
   );
   const fe = save.fieldErrors;
   return (
@@ -79,6 +89,11 @@ export function CompanyDialog({ company, onClose }: { company: Company | null; o
           </Select>
         </Field>
         <Field label={t('einv.mode.taxNumber')} error={fe.taxNumber}><Input value={v.taxNumber} onChange={set('taxNumber')} dir="ltr" inputMode="numeric" /></Field>
+        {canAcc && (
+          <Field label={t('acc.settings.accountField')} hint={company ? t('acc.settings.accountFieldHint') : t('ins.f.accountNewHint')} className="sm:col-span-2">
+            <AccountPicker value={accValue} onChange={setAcc} types={['ASSET']} placeholder={company ? t('acc.settings.unmappedPick') : t('ins.f.accountAuto')} />
+          </Field>
+        )}
         <Field label={t('ins.f.notes')} className="sm:col-span-2"><Textarea rows={2} value={v.notes} onChange={set('notes')} /></Field>
         <Checkbox label={t('ins.f.isActive')} checked={v.isActive} onChange={(e) => setV({ ...v, isActive: e.target.checked })} />
       </div>

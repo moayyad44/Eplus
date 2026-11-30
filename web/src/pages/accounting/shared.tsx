@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Download, Printer } from 'lucide-react';
+import { Download, Printer, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, fetchAllPages } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -18,6 +18,24 @@ export function AccountSelect({ value, onChange, types, placeholder, className, 
   const rows = (q.data ?? []).filter((a) => !a.isGroup && (a.isActive || a.id === value) && (!types || types.includes(a.type)));
   return <AccountCombo value={value} onChange={onChange} rows={rows} placeholder={placeholder} className={className} invalid={invalid} openOnFocus />;
 }
+
+/** A searchable account choice that can also be cleared (empty = the default / not mapped, as the placeholder says). */
+export function AccountPicker({ value, onChange, types, placeholder, className }: { value: string; onChange: (v: string) => void; types?: string[]; placeholder?: string; className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className={`flex items-center gap-1 ${className ?? ''}`}>
+      <AccountSelect value={value} onChange={onChange} types={types} placeholder={placeholder} className="min-w-0 flex-1" />
+      {value && <button type="button" title={t('common.clear')} onClick={() => onChange('')} className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-sunken hover:text-danger-600"><X className="h-4 w-4" /></button>}
+    </div>
+  );
+}
+
+/** Each clinic item's account as the link uses it now (accounting settings holders only). */
+export interface LinkItem { id: string; name: string; accountId: string | null; custom: boolean }
+export const useLinkConfig = (enabled: boolean) => useQuery({
+  queryKey: ['acc', 'link-config'], enabled,
+  queryFn: () => api.get<{ methods: LinkItem[]; expenses: LinkItem[]; insurers: LinkItem[] }>('/accounting/link/config'),
+});
 
 export function TreasurySelect({ value, onChange, kind, placeholder, className }: { value: string; onChange: (v: string) => void; kind?: 'CASH' | 'BANK'; placeholder?: string; className?: string }) {
   const { t } = useTranslation();

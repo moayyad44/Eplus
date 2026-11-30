@@ -65,7 +65,7 @@ export default function Settings() {
           </div>
         </div>
       )}
-      {tab === 'expenses' && <CatalogEditor path="expense-categories" fields={[{ key: 'name', label: t('settings.fields.name'), required: true }]} columns={[{ key: 'n', header: t('settings.fields.name'), cell: (r) => <b>{String(r.name)}</b> }]} />}
+      {tab === 'expenses' && <CatalogEditor path="expense-categories" account={{ map: 'expenseAccounts', list: 'expenses' }} fields={[{ key: 'name', label: t('settings.fields.name'), required: true }]} columns={[{ key: 'n', header: t('settings.fields.name'), cell: (r) => <b>{String(r.name)}</b> }]} />}
       {tab === 'shifts' && <Shifts />}
       {tab === 'payroll' && <AttendancePolicyCard />}
       {tab === 'roles' && <Roles />}
@@ -148,7 +148,7 @@ function PaymentMethods() {
     { key: 'sortOrder', label: t('settings.fields.order'), type: 'number' },
     { key: 'requiresReference', label: t('settings.fields.requiresReference'), type: 'checkbox' },
   ];
-  return <CatalogEditor path="payment-methods" fields={f} columns={[
+  return <CatalogEditor path="payment-methods" account={{ map: 'methodAccounts', list: 'methods', types: ['ASSET'] }} fields={f} columns={[
     { key: 'c', header: t('settings.fields.code'), cell: (r) => <span className="font-mono text-xs">{String(r.code)}</span> },
     { key: 'n', header: t('settings.fields.name'), cell: (r) => <b>{String(r.name)}</b> },
     { key: 'r', header: t('settings.fields.requiresReference'), cell: (r) => (r.requiresReference ? t('common.yes') : t('common.no')) },
