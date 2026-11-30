@@ -240,24 +240,28 @@ async function plan(db: Db, kind: Kind, id: string, m: Mapping): Promise<Plan> {
       const s = (await paymentSplits(db, p.invoiceId)).get(p.id)!;
       const party = { partyType: 'PATIENT', partyId: p.patientId, partyName: p.patient.fullName };
       const cash = m.method(p.methodId);
+      const desc = `${p.type === 'PAYMENT' ? 'قبض' : 'إرجاع'} — ${p.patient.fullName} — إيصال ${p.receiptNumber} — فاتورة ${p.invoice.invoiceNumber ?? ''}`;
+      // The cash / bank line carries the full statement (with the payment method), so a box statement reads on its own.
+      const onCash = { description: `${desc} (${m.methodName(p.methodId)})` };
       const lines = p.type === 'PAYMENT'
-        ? [L(cash, p.amount, 0, { description: m.methodName(p.methodId) }), L(m.role('AR_PATIENTS'), 0, s.toAR, party), L(m.role('PATIENT_CREDITS'), 0, s.toCredit, { ...party, description: 'مبلغ مدفوع بالزيادة' })]
-        : [L(m.role('PATIENT_CREDITS'), s.fromCredit, 0, { ...party, description: 'إرجاع الزيادة' }), L(m.role('DISCOUNTS_GIVEN'), s.toAllowance, 0, { ...party, description: 'مرتجع للمريض' }), L(cash, 0, p.amount, { description: m.methodName(p.methodId) })];
-      return { do: 'post', date: ymd(p.paidAt), type: p.type === 'PAYMENT' ? 'RECEIPT' : 'PAYMENT', description: `${p.type === 'PAYMENT' ? 'قبض' : 'إرجاع'} — إيصال ${p.receiptNumber} — فاتورة ${p.invoice.invoiceNumber ?? ''}`, reference: p.receiptNumber, lines: nonZero(lines) };
+        ? [L(cash, p.amount, 0, onCash), L(m.role('AR_PATIENTS'), 0, s.toAR, party), L(m.role('PATIENT_CREDITS'), 0, s.toCredit, { ...party, description: 'مبلغ مدفوع بالزيادة' })]
+        : [L(m.role('PATIENT_CREDITS'), s.fromCredit, 0, { ...party, description: 'إرجاع الزيادة' }), L(m.role('DISCOUNTS_GIVEN'), s.toAllowance, 0, { ...party, description: 'مرتجع للمريض' }), L(cash, 0, p.amount, onCash)];
+      return { do: 'post', date: ymd(p.paidAt), type: p.type === 'PAYMENT' ? 'RECEIPT' : 'PAYMENT', description: desc, reference: p.receiptNumber, lines: nonZero(lines) };
     }
     case 'expense': {
       const e = await db.expense.findUnique({ where: { id }, include: { category: { select: { name: true } } } });
       if (!e || e.voidedAt) return { do: 'undo', why: 'مصروف ملغى' };
+      const desc = `مصروف: ${e.category.name} — ${e.description}`;
       return {
-        do: 'post', date: dateOnlyStr(e.expenseDate), type: 'EXPENSE', description: `مصروف: ${e.category.name} — ${e.description}`, reference: e.reference,
-        lines: [L(m.expense(e.categoryId), e.amount, 0, { description: e.description }), L(m.method(e.paymentMethodId), 0, e.amount, { description: m.methodName(e.paymentMethodId) || 'نقداً' })],
+        do: 'post', date: dateOnlyStr(e.expenseDate), type: 'EXPENSE', description: desc, reference: e.reference,
+        lines: [L(m.expense(e.categoryId), e.amount, 0, { description: e.description }), L(m.method(e.paymentMethodId), 0, e.amount, { description: `${desc} (${m.methodName(e.paymentMethodId) || 'نقداً'})` })],
       };
     }
     case 'supplier-payment': {
       const p = await db.supplierPayment.findUnique({ where: { id }, include: { supplier: { select: { name: true } } } });
       if (!p || p.voidedAt) return { do: 'undo', why: 'دفعة مورد ملغاة' };
       const party = { partyType: 'SUPPLIER', partyId: p.supplierId, partyName: p.supplier.name };
-      return { do: 'post', date: ymd(p.paidAt), type: 'PAYMENT', description: `دفعة للمورد ${p.supplier.name}`, reference: p.reference, lines: [L(m.role('AP_SUPPLIERS'), p.amount, 0, party), L(m.method(p.methodId), 0, p.amount, { description: m.methodName(p.methodId) })] };
+      return { do: 'post', date: ymd(p.paidAt), type: 'PAYMENT', description: `دفعة للمورد ${p.supplier.name}`, reference: p.reference, lines: [L(m.role('AP_SUPPLIERS'), p.amount, 0, party), L(m.method(p.methodId), 0, p.amount, { description: `دفعة للمورد ${p.supplier.name}${p.reference ? ` — ${p.reference}` : ''} (${m.methodName(p.methodId)})` })] };
     }
     case 'po': {
       const po = await db.purchaseOrder.findUnique({ where: { id }, include: { supplier: { select: { name: true } } } });
@@ -298,7 +302,7 @@ async function plan(db: Db, kind: Kind, id: string, m: Mapping): Promise<Plan> {
       const p = await db.insurancePayment.findUnique({ where: { id }, include: { company: { select: { nameAr: true } } } });
       if (!p || p.voidedAt) return { do: 'undo', why: 'دفعة شركة تأمين ملغاة' };
       const party = { partyType: 'INSURANCE', partyId: p.companyId, partyName: p.company.nameAr };
-      return { do: 'post', date: ymd(p.paidAt), type: 'RECEIPT', description: `دفعة من ${p.company.nameAr} — ${p.receiptNumber}`, reference: p.reference ?? p.receiptNumber, lines: [L(m.method(p.methodId), p.amount, 0, { description: m.methodName(p.methodId) }), L(m.insurer(p.companyId), 0, p.amount, party)] };
+      return { do: 'post', date: ymd(p.paidAt), type: 'RECEIPT', description: `دفعة من ${p.company.nameAr} — ${p.receiptNumber}`, reference: p.reference ?? p.receiptNumber, lines: [L(m.method(p.methodId), p.amount, 0, { description: `دفعة من ${p.company.nameAr} — ${p.receiptNumber} (${m.methodName(p.methodId)})` }), L(m.insurer(p.companyId), 0, p.amount, party)] };
     }
     case 'voucher': case 'transfer': case 'cash-count': case 'visa-settlement': case 'cheque-event': case 'advance': case 'payroll': case 'payroll-pay':
     case 'asset': case 'depreciation': case 'asset-disposal': case 'year-close':

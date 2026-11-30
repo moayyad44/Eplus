@@ -135,8 +135,13 @@ export async function accountStatement(accountId: string, from: Date, to: Date, 
   const opening = run.toNumber();
   const rows = lines.map((l) => {
     run = run.add(D(l.debit).sub(l.credit).mul(s));
+    // What the movement was: the entry's statement, unless the line carries a fuller one of its own. A short line
+    // label (e.g. «نقداً (Cash)» on the cash line of older entries) is kept as a note under it.
+    const line = (l.description ?? '').trim(), main = l.entry.description;
+    const full = line && line.includes(main);
     return {
-      id: l.id, entryId: l.entry.id, number: l.entry.number, date: dayStr(l.entry.date), type: l.entry.type, description: l.description || l.entry.description,
+      id: l.id, entryId: l.entry.id, number: l.entry.number, date: dayStr(l.entry.date), type: l.entry.type, description: full ? line : main,
+      note: !full && line && line !== main ? line : null,
       reference: l.entry.reference, sourceType: l.entry.sourceType, sourceId: l.entry.sourceId, account: `${l.account.code} ${l.account.name}`, party: l.partyName,
       debit: D(l.debit).toNumber(), credit: D(l.credit).toNumber(), balance: run.toNumber(),
     };

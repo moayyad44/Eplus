@@ -11,7 +11,7 @@ import { AccountCombo } from './AccountCombo';
 
 interface St {
   account: { id: string; code: string; name: string; nature: string; isGroup: boolean }; from: string; to: string; opening: number; debit: number; credit: number; closing: number;
-  rows: { id: string; entryId: string; number: string; date: string; description: string; reference: string | null; account: string; party: string | null; debit: number; credit: number; balance: number }[];
+  rows: { id: string; entryId: string; number: string; date: string; description: string; note: string | null; reference: string | null; account: string; party: string | null; debit: number; credit: number; balance: number }[];
 }
 
 export default function Statement() {
@@ -33,7 +33,7 @@ export default function Statement() {
         actions={s && <>
           <Button variant="outline" icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>{t('common.print')}</Button>
           {can('accounting.export') && <Button variant="outline" onClick={() => exportCsv(`statement-${s.account.code}`, [
-            { header: t('acc.f.date'), value: (r: St['rows'][number]) => r.date }, { header: t('acc.f.number'), value: (r) => r.number }, { header: t('acc.f.statement'), value: (r) => r.description },
+            { header: t('acc.f.date'), value: (r: St['rows'][number]) => r.date }, { header: t('acc.f.number'), value: (r) => r.number }, { header: t('acc.f.statement'), value: (r) => (r.note ? `${r.description} — ${r.note}` : r.description) },
             { header: t('acc.f.account'), value: (r) => r.account }, { header: t('acc.f.debit'), value: (r) => r.debit.toFixed(3) }, { header: t('acc.f.credit'), value: (r) => r.credit.toFixed(3) }, { header: t('acc.f.balance'), value: (r) => r.balance.toFixed(3) },
           ], s.rows)}>{t('common.exportCsv')}</Button>}
         </>}
@@ -62,7 +62,7 @@ export default function Statement() {
                 {s.rows.map((r) => (
                   <tr key={r.id} className="cursor-pointer border-b border-line/70 hover:bg-primary-50/40" onClick={() => nav(`/accounting/journal/${r.entryId}`)} title={t('acc.statement.openEntry')}>
                     <td className="p-2 tabular-nums">{r.date}</td><td className="p-2 font-mono text-xs" dir="ltr">{r.number}</td>
-                    <td className="p-2">{r.description}{(r.reference || r.party) && <span className="block text-xs text-ink-muted">{[r.reference, r.party].filter(Boolean).join(' · ')}</span>}</td>
+                    <td className="p-2">{r.description}{(r.note || r.reference || r.party) && <span className="block text-xs text-ink-muted">{[r.note, r.reference, r.party].filter(Boolean).join(' · ')}</span>}</td>
                     {s.account.isGroup && <td className="p-2 text-xs">{r.account}</td>}
                     <td className="p-2 text-end tabular-nums" dir="ltr">{amt(r.debit)}</td><td className="p-2 text-end tabular-nums" dir="ltr">{amt(r.credit)}</td>
                     <td className="p-2 text-end font-semibold tabular-nums" dir="ltr">{amt0(r.balance)}</td>
