@@ -17,7 +17,7 @@ import { treasuryRouter } from './treasury';
 import { visaRouter } from './visa';
 import { chequesRouter } from './cheques';
 import { accountBody, createAccount } from './accounts';
-import { payrollRouter } from './payroll';
+import { payrollRouter, repostEmployee } from './payroll';
 import { assetsRouter } from './assets';
 import { analyticsRouter } from './analytics';
 import { bankRecRouter } from './bankrec';
@@ -49,7 +49,7 @@ accountingRouter.put('/settings', requirePerm('accounting.settings'), ah(async (
   const current = await getSetting('accounting');
   // Mappings are merged, never replaced: a key sent with an account sets it, a key sent empty (null) removes it, the rest stay.
   const body = { ...(req.body ?? {}) } as Record<string, unknown>;
-  for (const k of ['accountMap', 'methodAccounts', 'expenseAccounts', 'revenueAccounts', 'insuranceAccounts'] as const) {
+  for (const k of ['accountMap', 'methodAccounts', 'expenseAccounts', 'revenueAccounts', 'insuranceAccounts', 'employeeAccounts'] as const) {
     const sent = body[k];
     if (!sent || typeof sent !== 'object') continue;
     const merged: Record<string, string> = { ...current[k] };
@@ -59,7 +59,7 @@ accountingRouter.put('/settings', requirePerm('accounting.settings'), ah(async (
   delete body.mappingPinned;
   const value = settingSchemas.accounting.parse({ ...current, ...body });
   // Every mapped account must be a real, active sub-account.
-  const mapped = [...Object.values(value.accountMap), ...Object.values(value.methodAccounts), ...Object.values(value.expenseAccounts), ...Object.values(value.revenueAccounts), ...Object.values(value.insuranceAccounts)];
+  const mapped = [...Object.values(value.accountMap), ...Object.values(value.methodAccounts), ...Object.values(value.expenseAccounts), ...Object.values(value.revenueAccounts), ...Object.values(value.insuranceAccounts), ...Object.values(value.employeeAccounts)];
   if (mapped.length) {
     const found = await prisma.account.findMany({ where: { id: { in: mapped } } });
     for (const id of new Set(mapped)) {
@@ -80,6 +80,8 @@ accountingRouter.put('/settings', requirePerm('accounting.settings'), ah(async (
   if (value.startDate && value.startDate !== current.startDate) { await resyncFrom(value.startDate); void processPending(); }
   // A mapping just chosen: what was waiting for it («متعثرة») is posted now, to the chosen account.
   else if ((['accountMap', 'methodAccounts', 'expenseAccounts', 'revenueAccounts', 'insuranceAccounts'] as const).some((k) => JSON.stringify(value[k]) !== JSON.stringify(current[k]))) await retryFailed();
+  // An employee's own account changed: their advances and payrolls move to it.
+  for (const u of new Set([...Object.keys(value.employeeAccounts), ...Object.keys(current.employeeAccounts)])) if (value.employeeAccounts[u] !== current.employeeAccounts[u]) await repostEmployee(u);
   res.json(value);
 }));
 

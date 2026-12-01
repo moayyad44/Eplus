@@ -131,7 +131,7 @@ export async function pinMappings(db: Db = prisma) {
  * Sets (or removes, with null) the account of one item from the screen where the item is created or edited — an
  * insurance company, a payment method, an expense category. Merged into the accounting settings; sub-accounts only.
  */
-export async function setMapping(db: Db, map: 'insuranceAccounts' | 'methodAccounts' | 'expenseAccounts', key: string, accountId: string | null) {
+export async function setMapping(db: Db, map: 'insuranceAccounts' | 'methodAccounts' | 'expenseAccounts' | 'employeeAccounts', key: string, accountId: string | null) {
   const cfg = await getSetting('accounting', db);
   if (accountId) {
     const a = await db.account.findUnique({ where: { id: accountId } });
@@ -173,6 +173,8 @@ export async function loadMapping(db: Db = prisma) {
     },
     revenue: (cat: ServiceCategory) => cfg.revenueAccounts[cat] ?? role(REVENUE_DEFAULT[cat]),
     methodName: (methodId: string | null | undefined) => methods.find((m) => m.id === methodId)?.name ?? '',
+    /** The employee's own current account, if one is set. */
+    employee: (userId: string) => cfg.employeeAccounts[userId] ?? null,
     /** The insurance company's own receivable account (one account for all while «ذمم شركات التأمين» has no sub-accounts). */
     insurer: (companyId: string | null | undefined) => {
       if (companyId && cfg.insuranceAccounts[companyId]) return cfg.insuranceAccounts[companyId];

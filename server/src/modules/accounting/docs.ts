@@ -1,8 +1,11 @@
 import type { Db } from '../../lib/prisma';
-import { D } from '../../lib/money';
+import { D, r3 } from '../../lib/money';
 import { dateOnlyStr } from '../../lib/dates';
 import { L, nonZero, type DocKind, type Mapping, type Plan } from './link';
 import type { LineInput } from './journal';
+
+const empNames = async (db: Db, ids: string[]) => new Map((ids.length ? await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true } }) : []).map((u) => [u.id, u.fullName]));
+const empParty = (userId: string, names: Map<string, string>) => ({ partyType: 'EMPLOYEE', partyId: userId, partyName: names.get(userId) ?? null });
 
 /** What each accounting document looks like in the books (rebuilt from its current state). */
 export async function planDoc(db: Db, kind: DocKind, id: string, m: Mapping): Promise<Plan> {
@@ -86,7 +89,7 @@ export async function planDoc(db: Db, kind: DocKind, id: string, m: Mapping): Pr
       if (!a || a.status === 'CANCELLED') return { do: 'undo', why: 'سلفة ملغاة' };
       const u = await db.user.findUnique({ where: { id: a.userId }, select: { fullName: true } });
       const party = { partyType: 'EMPLOYEE', partyId: a.userId, partyName: u?.fullName ?? null };
-      return { do: 'post', date: dateOnlyStr(a.date), type: 'PAYROLL', description: `سلفة ${a.number} — ${u?.fullName ?? ''}`, reference: a.number, lines: [L(m.role('EMPLOYEE_ADVANCES'), a.amount, 0, party), L(await tAcc(a.treasuryId), 0, a.amount)] };
+      return { do: 'post', date: dateOnlyStr(a.date), type: 'PAYROLL', description: `سلفة ${a.number} — ${u?.fullName ?? ''}`, reference: a.number, lines: [L(m.employee(a.userId) ?? m.role('EMPLOYEE_ADVANCES'), a.amount, 0, party), L(await tAcc(a.treasuryId), 0, a.amount)] };
     }
     case 'payroll': {
       const r = await db.payrollRun.findUnique({ where: { id }, include: { slips: true } });
@@ -94,16 +97,32 @@ export async function planDoc(db: Db, kind: DocKind, id: string, m: Mapping): Pr
       const sum = (k: 'basic' | 'allowances' | 'commission' | 'bonus' | 'overtime' | 'absenceDeduction' | 'lateDeduction' | 'earlyDeduction' | 'deductions' | 'advance' | 'net') => r.slips.reduce((t, s) => t.add(s[k]), D(0));
       // Salaries expense = what the staff earned after attendance deductions (lateness, early leave, absence, unpaid leave).
       const expense = sum('basic').add(sum('allowances')).add(sum('commission')).add(sum('bonus')).add(sum('overtime')).sub(sum('absenceDeduction')).sub(sum('lateDeduction')).sub(sum('earlyDeduction')).sub(sum('deductions'));
+      // An employee with an own account gets the whole salary credited to it (the advance already sits there as a debit,
+      // so it is settled by itself); the others go to the general salaries payable / advances accounts as before.
+      const own = r.slips.filter((s) => m.employee(s.userId));
+      const rest = r.slips.filter((s) => !m.employee(s.userId));
+      const names = await empNames(db, own.map((s) => s.userId));
+      const restSum = (k: 'net' | 'advance') => rest.reduce((t, s) => t.add(s[k]), D(0));
       return {
         do: 'post', date: r.dueDate ? dateOnlyStr(r.dueDate) : `${r.month}-28`, type: 'PAYROLL', description: `رواتب شهر ${r.month}`, reference: `PAY-${r.month}`,
-        lines: nonZero([L(m.role('SALARIES'), expense, 0), L(m.role('SALARIES_PAYABLE'), 0, sum('net')), L(m.role('EMPLOYEE_ADVANCES'), 0, sum('advance'), { description: 'استرداد سلف' })]),
+        lines: nonZero([
+          L(m.role('SALARIES'), expense, 0),
+          ...own.map((s) => L(m.employee(s.userId)!, 0, D(s.net).add(s.advance), { description: `راتب شهر ${r.month}${D(s.advance).gt(0) ? ` (منه استرداد سلف ${r3(D(s.advance))})` : ''}`, ...empParty(s.userId, names) })),
+          L(m.role('SALARIES_PAYABLE'), 0, restSum('net')), L(m.role('EMPLOYEE_ADVANCES'), 0, restSum('advance'), { description: 'استرداد سلف' }),
+        ]),
       };
     }
     case 'payroll-pay': {
       const r = await db.payrollRun.findUnique({ where: { id }, include: { slips: true } });
       if (!r || r.status !== 'PAID' || !r.paidDate) return { do: 'undo', why: 'الرواتب غير مدفوعة' };
       const net = r.slips.reduce((t, s) => t.add(s.net), D(0));
-      return { do: 'post', date: dateOnlyStr(r.paidDate), type: 'PAYROLL', description: `صرف رواتب شهر ${r.month}`, reference: `PAY-${r.month}`, lines: nonZero([L(m.role('SALARIES_PAYABLE'), net, 0), L(await tAcc(r.treasuryId), 0, net)]) };
+      const own = r.slips.filter((s) => m.employee(s.userId));
+      const names = await empNames(db, own.map((s) => s.userId));
+      const restNet = r.slips.filter((s) => !m.employee(s.userId)).reduce((t, s) => t.add(s.net), D(0));
+      return {
+        do: 'post', date: dateOnlyStr(r.paidDate), type: 'PAYROLL', description: `صرف رواتب شهر ${r.month}`, reference: `PAY-${r.month}`,
+        lines: nonZero([...own.map((s) => L(m.employee(s.userId)!, s.net, 0, { description: `صرف راتب شهر ${r.month}`, ...empParty(s.userId, names) })), L(m.role('SALARIES_PAYABLE'), restNet, 0), L(await tAcc(r.treasuryId), 0, net)]),
+      };
     }
     case 'asset': {
       const a = await db.fixedAsset.findUnique({ where: { id } });

@@ -9,7 +9,8 @@ import { useAuth } from '@/lib/auth';
 import { useApiMutation } from '@/lib/hooks';
 import { amt0, today } from '@/lib/accounting';
 import { Badge, Button, Card, CardHeader, DataTable, Dialog, ErrorState, Field, Input, PageHeader, PageLoader, Select, Tabs, useConfirm } from '@/components/ui';
-import { Money, ReportActions, TreasurySelect, exportXlsx } from './shared';
+import { AccountPicker, Money, ReportActions, TreasurySelect, exportXlsx } from './shared';
+import { useAccounts } from '@/lib/accounting';
 import { useAttendancePolicy, type AttendancePolicy } from '../settings/AttendancePolicy';
 
 type Tab = 'runs' | 'profiles' | 'advances';
@@ -231,7 +232,7 @@ function Payslip({ run, slip, onBack }: { run: Run; slip: Slip; onBack: () => vo
   );
 }
 
-interface Prof { user: { id: string; fullName: string; staffType: string | null; role: { name: string } }; profile: { jobTitle: string | null; payType: 'MONTHLY' | 'HOURLY'; basic: string; hourlyRate: string; allowances: { name: string; amount: number }[]; paymentMethod: string; treasuryId: string | null; isActive: boolean; policy?: EmpPolicy } | null }
+interface Prof { user: { id: string; fullName: string; staffType: string | null; role: { name: string } }; profile: { jobTitle: string | null; payType: 'MONTHLY' | 'HOURLY'; basic: string; hourlyRate: string; allowances: { name: string; amount: number }[]; paymentMethod: string; treasuryId: string | null; isActive: boolean; policy?: EmpPolicy } | null; accountId: string | null }
 function Profiles() {
   const { t } = useTranslation();
   const { can } = useAuth();
@@ -247,6 +248,7 @@ function Profiles() {
         { key: 'b', header: t('ao.pay.salaryOrRate'), align: 'end', cell: (r) => r.profile ? (r.profile.payType === 'HOURLY' ? <span><Money v={r.profile.hourlyRate} /> <span className="text-xs text-ink-muted">{t('ao.pay.perHour')}</span></span> : <Money v={r.profile.basic} />) : <span className="text-xs text-ink-muted">{t('ao.pay.noProfile')}</span> },
         { key: 'a', header: t('ao.pay.f.allowances'), align: 'end', cell: (r) => r.profile ? <Money v={r.profile.allowances.reduce((s, a) => s + Number(a.amount), 0)} /> : '' },
         { key: 'm', header: t('ao.method'), cell: (r) => r.profile && t(`ao.methods.${r.profile.paymentMethod}`) },
+        ...(can('accounting.settings') ? [{ key: 'acc', header: t('ao.pay.empAccount'), cell: (r: Prof) => <EmpAccount id={r.accountId} /> }] : []),
         { key: 's', header: '', cell: (r) => r.profile && !r.profile.isActive && <Badge dot={false}>{t('ao.stopped')}</Badge> },
       ]} />
       {edit && <ProfileForm p={edit} onClose={() => setEdit(null)} />}
@@ -254,15 +256,24 @@ function Profiles() {
   );
 }
 
+function EmpAccount({ id }: { id: string | null }) {
+  const { t } = useTranslation();
+  const a = useAccounts().data?.find((x) => x.id === id);
+  return a ? <span className="text-xs"><span className="font-mono">{a.code}</span> {a.name}</span> : <span className="text-xs text-ink-muted">{t('ao.pay.empAccountGeneral')}</span>;
+}
+
 function ProfileForm({ p, onClose }: { p: Prof; onClose: () => void }) {
   const { t } = useTranslation();
+  const { can } = useAuth();
+  const canAcc = can('accounting.settings');
+  const [acc, setAcc] = useState(p.accountId ?? '');
   const [v, setV] = useState({ jobTitle: p.profile?.jobTitle ?? '', payType: p.profile?.payType ?? 'MONTHLY', basic: p.profile ? String(Number(p.profile.basic)) : '', hourlyRate: p.profile ? String(Number(p.profile.hourlyRate)) : '', paymentMethod: p.profile?.paymentMethod ?? 'TRANSFER', treasuryId: p.profile?.treasuryId ?? '', isActive: p.profile?.isActive ?? true });
   const [al, setAl] = useState<{ name: string; amount: string }[]>((p.profile?.allowances ?? []).map((a) => ({ name: a.name, amount: String(a.amount) })));
   const general = useAttendancePolicy().data;
   // A new profile starts with the pay type chosen in Settings → الدوام والرواتب.
   useEffect(() => { if (!p.profile && general) setV((x) => ({ ...x, payType: general.payroll.defaultPayType })); }, [general, p.profile]);
   const [pol, setPol] = useState<EmpPolicy>(p.profile?.policy ?? {});
-  const save = useApiMutation(() => api.put(`/accounting/payroll/profiles/${p.user.id}`, { ...v, jobTitle: v.jobTitle || null, basic: Number(v.basic || 0), hourlyRate: Number(v.hourlyRate || 0), treasuryId: v.treasuryId || null, allowances: al.filter((a) => a.name).map((a) => ({ name: a.name, amount: Number(a.amount || 0) })), policy: Object.fromEntries(Object.entries(pol).filter(([, x]) => x !== undefined && x !== '')) }), { invalidate: [['acc']], onSuccess: onClose });
+  const save = useApiMutation(() => api.put(`/accounting/payroll/profiles/${p.user.id}`, { ...v, jobTitle: v.jobTitle || null, basic: Number(v.basic || 0), hourlyRate: Number(v.hourlyRate || 0), treasuryId: v.treasuryId || null, allowances: al.filter((a) => a.name).map((a) => ({ name: a.name, amount: Number(a.amount || 0) })), policy: Object.fromEntries(Object.entries(pol).filter(([, x]) => x !== undefined && x !== '')), ...(canAcc && { accountId: acc || null }) }), { invalidate: [['acc']], onSuccess: onClose });
   return (
     <Dialog open onClose={onClose} title={p.user.fullName} footer={<><Button variant="outline" onClick={onClose}>{t('common.cancel')}</Button><Button loading={save.isPending} onClick={() => save.mutate(undefined)}>{t('common.save')}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -275,6 +286,8 @@ function ProfileForm({ p, onClose }: { p: Prof; onClose: () => void }) {
           : <Field label={t('ao.pay.hourlyRate')} hint={t('ao.pay.hourlyHint')}><Input type="number" step="0.001" dir="ltr" value={v.hourlyRate} onChange={(e) => setV({ ...v, hourlyRate: e.target.value })} /></Field>}
         <Field label={t('ao.method')}><Select value={v.paymentMethod} onChange={(e) => setV({ ...v, paymentMethod: e.target.value })}>{['TRANSFER', 'CASH', 'CHEQUE'].map((m) => <option key={m} value={m}>{t(`ao.methods.${m}`)}</option>)}</Select></Field>
         <Field label={t('ao.pay.payFrom')}><TreasurySelect value={v.treasuryId} onChange={(x) => setV({ ...v, treasuryId: x })} /></Field>
+        {canAcc && <Field label={t('ao.pay.empAccount')} hint={t('ao.pay.empAccountHint')} className="sm:col-span-2"><AccountPicker value={acc} onChange={setAcc} types={['ASSET']} placeholder={t('ao.pay.empAccountGeneral')} /></Field>}
+        {canAcc && <Field label={t('ao.pay.empAccount')} hint={t('ao.pay.empAccountHint')} className="sm:col-span-2"><AccountPicker value={acc} onChange={setAcc} types={['ASSET']} placeholder={t('ao.pay.empAccountGeneral')} /></Field>}
       </div>
       <p className="mt-3 text-sm font-semibold">{t('ao.pay.f.allowances')}</p>
       {al.map((a, i) => <div key={i} className="mt-1 flex gap-2"><Input placeholder={t('ao.pay.allowanceName')} value={a.name} onChange={(e) => setAl(al.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} /><Input type="number" dir="ltr" className="w-32" value={a.amount} onChange={(e) => setAl(al.map((x, j) => j === i ? { ...x, amount: e.target.value } : x))} /></div>)}

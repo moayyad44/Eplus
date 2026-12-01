@@ -10,7 +10,8 @@ import { requireAnyPerm, requirePerm } from '../../middleware/auth';
 import { D, r3 } from '../../lib/money';
 import { dateOnlyStr } from '../../lib/dates';
 import { dayOf } from './journal';
-import { postDoc } from './link';
+import { postDoc, setMapping } from './link';
+import { getSetting } from '../../lib/settings';
 import { docNumber } from './common';
 import { calculate, netOf, totals } from './payrollCalc';
 import { empPolicySchema, getPolicy, readEmpPolicy, reevaluate } from '../staff/policy';
@@ -27,23 +28,34 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const allowances = z.array(z.object({ name: z.string().trim().min(1).max(60), amount: z.coerce.number().min(0).max(100000) })).max(20);
 
 payrollRouter.get('/payroll/profiles', requireAnyPerm('accounting.payroll.view', 'accounting.payroll.manage'), ah(async (_req, res) => {
-  const [users, profiles] = await Promise.all([
+  const [users, profiles, cfg] = await Promise.all([
     prisma.user.findMany({ where: { deletedAt: null, isActive: true }, select: { id: true, fullName: true, staffType: true, specialty: true, role: { select: { name: true } } }, orderBy: { fullName: 'asc' } }),
     prisma.salaryProfile.findMany(),
+    getSetting('accounting'),
   ]);
-  res.json(users.map((u) => ({ user: u, profile: profiles.find((p) => p.userId === u.id) ?? null })));
+  res.json(users.map((u) => ({ user: u, profile: profiles.find((p) => p.userId === u.id) ?? null, accountId: cfg.employeeAccounts[u.id] ?? null })));
 }));
 
 payrollRouter.put('/payroll/profiles/:userId', requirePerm('accounting.payroll.manage'), ah(async (req, res) => {
-  const b = parse(z.object({ jobTitle: nullableStr(100), payType: z.enum(['MONTHLY', 'HOURLY']).default('MONTHLY'), basic: z.coerce.number().min(0).max(1_000_000).default(0), hourlyRate: z.coerce.number().min(0).max(10_000).default(0), allowances: allowances.default([]), paymentMethod: z.enum(['CASH', 'TRANSFER', 'CHEQUE']).default('TRANSFER'), treasuryId: z.string().uuid().nullable().optional(), isActive: z.boolean().default(true), policy: empPolicySchema.optional() }), req.body);
+  const b = parse(z.object({ jobTitle: nullableStr(100), payType: z.enum(['MONTHLY', 'HOURLY']).default('MONTHLY'), basic: z.coerce.number().min(0).max(1_000_000).default(0), hourlyRate: z.coerce.number().min(0).max(10_000).default(0), allowances: allowances.default([]), paymentMethod: z.enum(['CASH', 'TRANSFER', 'CHEQUE']).default('TRANSFER'), treasuryId: z.string().uuid().nullable().optional(), isActive: z.boolean().default(true), policy: empPolicySchema.optional(), accountId: z.string().uuid().nullable().optional() }), req.body);
   const u = await prisma.user.findUnique({ where: { id: req.params.userId } });
   if (!u) throw notFound('الموظف غير موجود');
   const before = await prisma.salaryProfile.findUnique({ where: { userId: u.id } });
   if (b.isActive && b.payType === 'HOURLY' && !b.hourlyRate) throw badRequest('أدخل أجر الساعة');
-  const data = { ...b, basic: b.payType === 'HOURLY' ? 0 : r3(b.basic), hourlyRate: b.payType === 'HOURLY' ? r3(b.hourlyRate) : 0 };
-  const p = await prisma.salaryProfile.upsert({ where: { userId: u.id }, create: { userId: u.id, ...data }, update: data });
-  await audit(prisma, req.ctx, { action: 'payroll.profile', entityType: 'salary_profile', entityId: u.id, summary: `بيانات راتب ${u.fullName}`, before, after: p });
-  res.json(p);
+  const { accountId, ...rest } = b;
+  const data = { ...rest, basic: b.payType === 'HOURLY' ? 0 : r3(b.basic), hourlyRate: b.payType === 'HOURLY' ? r3(b.hourlyRate) : 0 };
+  const p = await prisma.$transaction(async (tx) => {
+    const saved = await tx.salaryProfile.upsert({ where: { userId: u.id }, create: { userId: u.id, ...data }, update: data });
+    // The employee's own account (only for whoever manages the accounting settings).
+    if (accountId !== undefined && can(req.ctx, 'accounting.settings')) {
+      const changed = await setMapping(tx, 'employeeAccounts', u.id, accountId).catch((e) => { throw badRequest(e.message); });
+      if (changed) await audit(tx, req.ctx, { action: 'accounting.settings', entityType: 'setting', entityId: 'accounting', summary: `حساب الموظف ${u.fullName}` });
+    }
+    await audit(tx, req.ctx, { action: 'payroll.profile', entityType: 'salary_profile', entityId: u.id, summary: `بيانات راتب ${u.fullName}`, before, after: saved });
+    return saved;
+  });
+  const moved = accountId !== undefined && can(req.ctx, 'accounting.settings') ? await repostEmployee(u.id) : null;
+  res.json({ ...p, accountId: (await getSetting('accounting')).employeeAccounts[u.id] ?? null, moved });
 }));
 
 // ───── Advances ─────
@@ -297,3 +309,25 @@ payrollRouter.post('/payroll/runs/:id/pay', requirePerm('accounting.payroll.mana
   });
   res.json(await loadRun(req.params.id));
 }));
+
+/**
+ * After an employee's account changes, their advances and approved / paid payrolls are posted again to it, so the
+ * account shows what they owe or are owed. Entries in a closed period stay as they were (counted in `kept`).
+ */
+export async function repostEmployee(userId: string) {
+  const [advances, runs] = await Promise.all([
+    prisma.employeeAdvance.findMany({ where: { userId }, select: { id: true } }),
+    prisma.payrollRun.findMany({ where: { status: { not: 'DRAFT' }, slips: { some: { userId } } }, select: { id: true, status: true } }),
+  ]);
+  const docs: ['advance' | 'payroll' | 'payroll-pay', string][] = [
+    ...advances.map((a) => ['advance', a.id] as ['advance', string]),
+    ...runs.flatMap((r) => [['payroll', r.id] as ['payroll', string], ...(r.status === 'PAID' ? [['payroll-pay', r.id] as ['payroll-pay', string]] : [])]),
+  ];
+  let updated = 0, kept = 0;
+  for (const [kind, id] of docs) {
+    // Only documents that already have an entry are moved (nothing new is posted from here).
+    if (!(await prisma.journalEntry.findUnique({ where: { sourceKey: `${kind}:${id}` }, select: { id: true } }))) continue;
+    try { await prisma.$transaction((tx) => postDoc(tx, kind, id)); updated++; } catch { kept++; }
+  }
+  return { updated, kept };
+}
