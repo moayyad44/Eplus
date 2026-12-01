@@ -1,9 +1,11 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import { EInvoiceQr, useEInvoiceDocs } from '@/components/shared/EInvoiceCard';
 import { Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Printer, X } from 'lucide-react';
+import { Loader2, Printer, Share2, X } from 'lucide-react';
+import { isTouchDevice, sharePdf } from '@/lib/sharePdf';
 import clsx from 'clsx';
 import { api, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -28,15 +30,26 @@ function Shell({ title, ready, children, thermal, footer }: { title: string; rea
     const id = setTimeout(() => window.print(), 400);
     return () => clearTimeout(id);
   }, [ready, s.data, title]);
+  const page = useRef<HTMLDivElement>(null);
+  const [sharing, setSharing] = useState(false);
+  const share = async () => {
+    if (!page.current || sharing) return;
+    setSharing(true);
+    try {
+      if ((await sharePdf(page.current, title, { thermal })) === 'downloaded') toast.info(t('print.shareDownloaded'));
+    } catch { toast.error(t('print.shareFailed')); }
+    finally { setSharing(false); }
+  };
   if (!s.data) return <PageLoader />;
   const c = s.data.clinic;
   return (
     <div className="min-h-screen bg-surface-sunken py-6 print:bg-white print:py-0">
       <div className="no-print mx-auto mb-4 flex max-w-[210mm] justify-end gap-2 px-4">
         <button onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white"><Printer className="h-4 w-4" />{t('print.print')}</button>
+        {isTouchDevice() && <button onClick={share} disabled={sharing} className="inline-flex items-center gap-2 rounded-xl bg-success-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}{t('print.share')}</button>}
         <button onClick={() => window.close()} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold"><X className="h-4 w-4" />{t('print.close')}</button>
       </div>
-      <div className={clsx('print-page mx-auto bg-white text-[13px] leading-relaxed text-black shadow-pop', thermal ? 'print-thermal p-3 text-[11px]' : 'w-full max-w-[210mm] p-[12mm]')}>
+      <div ref={page} className={clsx('print-page mx-auto bg-white text-[13px] leading-relaxed text-black shadow-pop', thermal ? 'print-thermal p-3 text-[11px]' : 'w-full max-w-[210mm] p-[12mm]')}>
         <header className={clsx('flex items-start justify-between gap-4 border-b-2 border-primary-400 pb-3', thermal && 'flex-col items-center text-center')}>
           <div className={clsx('flex items-center gap-3', thermal && 'flex-col')}>
             {c.logoKey ? <img src="/api/public/logo" alt="" className={thermal ? 'h-10' : 'h-14'} /> : (
