@@ -92,12 +92,19 @@ staffRouter.delete(
   requirePerm('shifts.manage'),
   ah(async (req, res) => {
     await prisma.$transaction(async (tx) => {
-      const a = await tx.shiftAssignment.findUnique({ where: { id: req.params.id }, include: { _count: { select: { attendance: true, events: true, coverages: true } }, user: { select: { fullName: true } } } });
+      const a = await tx.shiftAssignment.findUnique({ where: { id: req.params.id }, include: { attendance: true, _count: { select: { events: true, coverages: true } }, user: { select: { fullName: true } } } });
       if (!a) throw notFound();
-      if (a._count.attendance) throw badRequest('لا يمكن حذف دوام عليه حضور مسجل');
+      // Only the daily scanner's empty mark (no check-in/out, nobody touched it) may go with the shift; real attendance stays.
+      const autoOnly = a.attendance.every((r) => !r.checkIn && !r.checkOut && ['NO_RECORD', 'ABSENT', 'LEAVE'].includes(r.status)
+        && !r.recordedById && !r.editedById && !r.reviewedAt && !r.excused && !r.lateDecision && !r.lateExcuse && !r.overtimeDecision);
+      if (!autoOnly) throw badRequest('لا يمكن حذف دوام عليه حضور مسجل');
       // Its history (purchase, protection, swap, release, coverage) and any E Coin spent on it must stay traceable.
       if (a._count.events || a._count.coverages || (await tx.eCoinTxn.count({ where: { assignmentId: a.id } }))) {
         throw badRequest('لا يمكن حذف دوام عليه عمليات (شراء، تأمين، تبديل، تنازل أو تغطية). أعد توزيعه بدلاً من حذفه');
+      }
+      if (a.attendance.length) {
+        await assertOpen(tx, a.attendance.map((r) => r.date));
+        await tx.attendance.deleteMany({ where: { id: { in: a.attendance.map((r) => r.id) } } });
       }
       await tx.shiftAssignment.delete({ where: { id: a.id } });
       await audit(tx, req.ctx, { action: 'schedule.delete', entityType: 'shift_assignment', entityId: a.id, summary: `${a.user?.fullName ?? 'شاغر'} ${dateOnlyStr(a.date)}`, before: a });
