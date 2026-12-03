@@ -160,6 +160,8 @@ export default function InvoiceEditor() {
   }, [lines, invoiceDiscount]);
   const shown = pv ? { subtotal: num(pv.subtotal), disc: num(pv.discountTotal) - num(invoiceDiscount), tax: num(pv.taxTotal), total: num(pv.total) } : totals;
 
+  // «الفاتورة تحتاج زيارة» and no permission to invoice without one: the server refuses, so saving is not offered.
+  const needsVisit = !visitId && !draft.data?.visit?.id && !!fin.data?.financial.requireVisit && !can('invoices.without_visit');
   const canPrice = can('invoices.price_override');
   const canDiscount = can('invoices.discount');
   const canOverride = can('insurance.coverage.override');
@@ -184,7 +186,7 @@ export default function InvoiceEditor() {
   return (
     <div>
       <PageHeader title={id ? t('billing.editDraft') : t('billing.newInvoice')} />
-      {!visitId && !draft.data?.visit?.id && fin.data?.financial.requireVisit && !can('invoices.without_visit') && <p className="mb-4 rounded-xl bg-warning-50 px-4 py-3 text-sm font-semibold text-warning-800">{t('billing.needsVisit')}</p>}
+      {needsVisit && <p className="mb-4 rounded-xl bg-warning-50 px-4 py-3 text-sm font-semibold text-warning-800">{t('billing.needsVisit')}</p>}
       {suggest.data?.alreadyInvoiced && <p className="mb-4 rounded-xl bg-warning-50 px-4 py-2 text-sm text-warning-700">{t('billing.alreadyInvoiced')}</p>}
       {loaded && (() => {
         const missing = (draftSuggest.data?.items ?? []).filter((i) => svcById.has(i.serviceId)).map((i) => ({ ...i, have: lines.filter((l) => l.serviceId === i.serviceId).reduce((t2, l) => t2 + num(l.quantity), 0) - num(draft.data?.items.filter((x) => x.serviceId === i.serviceId).reduce((t2, x) => t2 + num(x.quantity), 0)) })).filter((i) => i.quantity - i.have > 0);
@@ -337,10 +339,10 @@ export default function InvoiceEditor() {
             {save.fieldErrors.items && <p className="mt-2 text-xs text-danger-600">{save.fieldErrors.items}</p>}
             <div className="mt-5 space-y-2">
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-primary-600" checked={payAfter} onChange={(e) => setPayAfter(e.target.checked)} />{t('billing.payNow')}</label>
-              <Button size="lg" className="w-full" icon={<Wallet className="h-5 w-5" />} disabled={!patient || !lines.length || !!previewError} loading={save.isPending && save.variables === true} onClick={() => save.mutate(true)}>
+              <Button size="lg" className="w-full" icon={<Wallet className="h-5 w-5" />} disabled={needsVisit || !patient || !lines.length || !!previewError} loading={save.isPending && save.variables === true} onClick={() => save.mutate(true)}>
                 {payAfter ? t('billing.issueAndPay') : `${t('billing.issue')} — ${t('billing.leaveUnpaid')}`}
               </Button>
-              {can('invoices.update') && <Button variant="outline" className="w-full" disabled={!patient || !lines.length} loading={save.isPending && save.variables === false} onClick={() => save.mutate(false)}>{t('billing.saveDraft')}</Button>}
+              {can('invoices.update') && <Button variant="outline" className="w-full" disabled={needsVisit || !patient || !lines.length} loading={save.isPending && save.variables === false} onClick={() => save.mutate(false)}>{t('billing.saveDraft')}</Button>}
             </div>
           </Card>
         </aside>
