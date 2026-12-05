@@ -148,7 +148,14 @@ purchasesRouter.get(
       include: { supplier: true, items: { include: { item: { select: { id: true, name: true, sku: true, unit: { select: { symbol: true } } } } } }, payments: { where: { voidedAt: null }, include: { method: { select: { name: true } } } } },
     });
     if (!po) throw notFound();
-    res.json(po);
+    // For the printed purchase invoice: who made it and the warehouse(s) it was received into.
+    const [by, moves] = await Promise.all([
+      po.createdById ? prisma.user.findUnique({ where: { id: po.createdById }, select: { fullName: true } }) : null,
+      po.status === 'RECEIVED' ? prisma.inventoryTransaction.findMany({ where: { referenceType: 'purchase_order', referenceId: po.id, type: 'PURCHASE' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true, warehouse: { select: { name: true } } } }) : [],
+    ]);
+    const last = moves[0]?.createdAt.getTime();
+    const receivedInto = [...new Set(moves.filter((m) => Math.abs(m.createdAt.getTime() - last!) < 60_000).map((m) => m.warehouse.name))];
+    res.json({ ...po, createdBy: by?.fullName ?? null, receivedInto });
   }),
 );
 

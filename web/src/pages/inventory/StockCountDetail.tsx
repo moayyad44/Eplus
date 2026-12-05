@@ -48,7 +48,7 @@ export default function StockCountDetail() {
         subtitle={`${sc.warehouse ? `${sc.warehouse.name} · ` : ''}${sc.title ?? ''} · ${fmtDateTime(sc.createdAt)}${sc.approvedAt ? ` · ${t('enum.StockCountStatus.APPROVED')}: ${fmtDateTime(sc.approvedAt)}` : ''}`}
         actions={
           <>
-            <Button variant="outline" icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>{t('common.print')}</Button>
+            <Button variant="outline" icon={<Printer className="h-4 w-4" />} onClick={() => window.open(`/print/stock-count/${id}`, '_blank')}>{t('common.print')}</Button>
             {editable && <Button variant="outline" icon={<Save className="h-4 w-4" />} loading={save.isPending} onClick={() => save.mutate(undefined)}>{t('inventory.saveCounts')}</Button>}
             {editable && can('stockcount.approve') && <Button variant="success" icon={<CheckCircle2 className="h-4 w-4" />} loading={approve.isPending} onClick={async () => (await confirm({ message: t('inventory.approveConfirm') })) && approve.mutate(undefined)}>{t('inventory.approve')}</Button>}
             {editable && <Button variant="ghost" onClick={async () => (await confirm({ message: t('inventory.cancelCount'), danger: true })) && cancel.mutate(undefined)}>{t('inventory.cancelCount')}</Button>}

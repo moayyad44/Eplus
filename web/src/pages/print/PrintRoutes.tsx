@@ -195,6 +195,107 @@ function TransferPrint() {
   );
 }
 
+const td = 'border border-gray-300 p-1.5';
+type PODoc = { poNumber: string; status: string; orderDate: string; receivedAt: string | null; total: number; notes: string | null; createdBy: string | null; receivedInto: string[]; supplier: { name: string; phone: string | null; taxNumber: string | null; address: string | null }; items: { itemId: string; quantity: number; unitCost: number; lineTotal: number; batchNumber: string | null; expiryDate: string | null; item: { name: string; sku: string; unit: { symbol: string | null } | null } }[]; payments: { id: string; amount: number; paidAt: string; method: { name: string } }[] };
+
+/** A received purchase order prints as a purchase invoice; before receipt, as a purchase order. */
+function PurchasePrint() {
+  const { id } = useParams();
+  const { t } = useTranslation();
+  const q = useQuery({ queryKey: ['purchases', id, 'print'], queryFn: () => api.get<PODoc>(`/purchases/${id}`) });
+  const d = q.data;
+  if (q.error) return <ErrorState error={q.error} />;
+  const received = d?.status === 'RECEIVED';
+  const paid = (d?.payments ?? []).reduce((a, p) => a + num(p.amount), 0);
+  return (
+    <Shell title={`${received ? t('print.po.invoice') : t('print.po.order')} ${d?.poNumber ?? ''}`} ready={!!d}>
+      {d && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-lg border border-gray-300 p-3">
+            <Row k={received ? t('print.po.number') : t('print.po.orderNumber')} v={<span dir="ltr">{d.poNumber}</span>} />
+            <Row k={t('common.status')} v={t(`enum.PurchaseOrderStatus.${d.status}`)} />
+            <Row k={t('print.po.supplier')} v={d.supplier.name} />
+            <Row k={t('print.po.orderDate')} v={fmtDate(d.orderDate)} />
+            {d.supplier.phone && <Row k={t('print.po.phone')} v={<span dir="ltr">{d.supplier.phone}</span>} />}
+            {received && <Row k={t('print.po.receivedAt')} v={fmtDateTime(d.receivedAt!)} />}
+            {d.supplier.taxNumber && <Row k={t('print.po.taxNumber')} v={d.supplier.taxNumber} />}
+            {received && d.receivedInto.length > 0 && <Row k={t('print.po.warehouse')} v={d.receivedInto.join('، ')} />}
+            {d.supplier.address && <Row k={t('print.po.address')} v={d.supplier.address} />}
+          </div>
+          <table className="w-full border-collapse text-[12px]">
+            <thead><tr className="bg-primary-50"><th className={`${td} w-8`}>#</th><th className={`${td} text-start`}>{t('suppliers.item')}</th><th className={td}>SKU</th><th className={td}>{t('suppliers.qty')}</th><th className={td}>{t('suppliers.cost')}</th><th className={td}>{t('print.po.batch')}</th><th className={td}>{t('print.po.expiry')}</th><th className={`${td} text-end`}>{t('suppliers.lineTotal')}</th></tr></thead>
+            <tbody>
+              {d.items.map((i, n) => (
+                <tr key={`${i.itemId}-${n}`}><td className={`${td} text-center`}>{n + 1}</td><td className={td}>{i.item.name}</td><td className={`${td} text-center`} dir="ltr">{i.item.sku}</td><td className={`${td} text-center`}>{qty(i.quantity)} {i.item.unit?.symbol ?? ''}</td><td className={`${td} text-center`}>{money(i.unitCost)}</td><td className={`${td} text-center`} dir="ltr">{i.batchNumber || '—'}</td><td className={`${td} text-center`}>{i.expiryDate ? fmtDate(i.expiryDate) : '—'}</td><td className={`${td} text-end`}>{money(i.lineTotal)}</td></tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="font-bold"><td className={`${td} text-end`} colSpan={7}>{t('common.total')}</td><td className={`${td} text-end`}>{money(d.total)}</td></tr>
+              {received && paid > 0 && <tr><td className={`${td} text-end`} colSpan={7}>{t('print.po.paid')}</td><td className={`${td} text-end`}>{money(paid)}</td></tr>}
+              {received && <tr className="font-bold"><td className={`${td} text-end`} colSpan={7}>{t('print.po.remaining')}</td><td className={`${td} text-end`}>{money(num(d.total) - paid)}</td></tr>}
+            </tfoot>
+          </table>
+          {received && d.payments.length > 0 && (
+            <p className="text-xs text-gray-700">{t('print.po.payments')}: {d.payments.map((p) => `${fmtDate(p.paidAt)} ${p.method.name} ${money(p.amount)}`).join(' · ')}</p>
+          )}
+          {d.notes && <Row k={t('common.notes')} v={d.notes} />}
+          <div className="grid grid-cols-3 gap-6 pt-10 text-xs">
+            <p>{t('print.po.createdBy')}: {d.createdBy ?? '____________'}<br />{t('print.signature')}: ____________</p>
+            <p>{t('print.po.receivedBy')}: ____________<br />{t('print.signature')}: ____________</p>
+            <p>{t('print.po.supplierSig')}<br />____________</p>
+          </div>
+        </div>
+      )}
+    </Shell>
+  );
+}
+
+type SCDoc = { countNumber: string; title: string | null; status: string; createdAt: string; approvedAt: string | null; warehouse: { name: string } | null; items: { id: string; systemQuantity: number; countedQuantity: number | null; difference: number | null; notes: string | null; item: { name: string; sku: string; location: string | null; purchasePrice: number; unit: { symbol: string | null; name: string } | null } }[] };
+
+/** A stock count sheet: warehouse, when, and the print time; blank count cells to fill by hand while counting. */
+function StockCountPrint() {
+  const { id } = useParams();
+  const { t } = useTranslation();
+  const q = useQuery({ queryKey: ['stock-counts', id, 'print'], queryFn: () => api.get<SCDoc>(`/inventory/stock-counts/${id}`) });
+  const d = q.data;
+  if (q.error) return <ErrorState error={q.error} />;
+  const counted = (d?.items ?? []).filter((i) => i.countedQuantity != null);
+  const diffValue = counted.reduce((a, i) => a + (num(i.countedQuantity) - num(i.systemQuantity)) * num(i.item.purchasePrice), 0);
+  return (
+    <Shell title={`${t('print.sc.title')} ${d?.countNumber ?? ''}`} ready={!!d}>
+      {d && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-lg border border-gray-300 p-3">
+            <Row k={t('print.sc.warehouse')} v={d.warehouse?.name ?? t('print.sc.allWarehouses')} />
+            <Row k={t('print.sc.number')} v={<span dir="ltr">{d.countNumber}</span>} />
+            <Row k={t('print.sc.printedAt')} v={fmtDateTime(new Date())} />
+            <Row k={t('common.status')} v={t(`enum.StockCountStatus.${d.status}`)} />
+            <Row k={t('print.sc.started')} v={fmtDateTime(d.createdAt)} />
+            {d.approvedAt ? <Row k={t('print.sc.approved')} v={fmtDateTime(d.approvedAt)} /> : <Row k={t('print.sc.progress')} v={`${counted.length} / ${d.items.length}`} />}
+            {d.title && <Row k={t('print.sc.name')} v={d.title} />}
+          </div>
+          <table className="w-full border-collapse text-[12px]">
+            <thead><tr className="bg-primary-50"><th className={`${td} w-8`}>#</th><th className={td}>SKU</th><th className={`${td} text-start`}>{t('suppliers.item')}</th><th className={td}>{t('common.location')}</th><th className={td}>{t('print.sc.system')}</th><th className={`${td} w-20`}>{t('print.sc.counted')}</th><th className={`${td} w-16`}>{t('print.sc.diff')}</th><th className={`${td} w-28`}>{t('print.sc.notes')}</th></tr></thead>
+            <tbody>
+              {d.items.map((i, n) => {
+                const diff = i.countedQuantity == null ? null : num(i.countedQuantity) - num(i.systemQuantity);
+                return (
+                  <tr key={i.id} className="break-inside-avoid"><td className={`${td} text-center`}>{n + 1}</td><td className={`${td} text-center`} dir="ltr">{i.item.sku}</td><td className={td}>{i.item.name}</td><td className={`${td} text-center`}>{i.item.location ?? ''}</td><td className={`${td} text-center`}>{qty(i.systemQuantity)} {i.item.unit?.symbol ?? ''}</td><td className={`${td} text-center font-bold`}>{i.countedQuantity == null ? '' : qty(i.countedQuantity)}</td><td className={`${td} text-center`} dir="ltr">{diff == null ? '' : `${diff > 0 ? '+' : ''}${qty(diff)}`}</td><td className={td}>{i.notes ?? ''}</td></tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {counted.length > 0 && <Row k={t('print.sc.diffValue')} v={<span dir="ltr">{money(diffValue)}</span>} />}
+          <div className="grid grid-cols-2 gap-6 pt-10 text-xs">
+            <p>{t('print.sc.countedBy')}: ____________<br />{t('print.signature')}: ____________</p>
+            <p>{t('print.sc.approvedBy')}: ____________<br />{t('print.signature')}: ____________</p>
+          </div>
+        </div>
+      )}
+    </Shell>
+  );
+}
+
 function ReceiptPrint() {
   const { id } = useParams();
   const { t } = useTranslation();
@@ -434,6 +535,8 @@ export default function PrintRoutes() {
       <Route path="invoice/:id" element={<InvoicePrint />} />
       <Route path="receipt/:id" element={<ReceiptPrint />} />
       <Route path="transfer/:id" element={<TransferPrint />} />
+      <Route path="purchase/:id" element={<PurchasePrint />} />
+      <Route path="stock-count/:id" element={<StockCountPrint />} />
       <Route path="prescription/:id" element={<PrescriptionPrint />} />
       <Route path="medical-report/:id" element={<MedicalReportPrint />} />
       <Route path="lab/:id" element={<LabPrint />} />

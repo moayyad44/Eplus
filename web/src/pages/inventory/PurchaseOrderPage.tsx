@@ -62,7 +62,7 @@ export default function PurchaseOrderPage() {
         subtitle={!isNew ? `${q.data!.supplier.name} · ${fmtDate(q.data!.orderDate)}` : undefined}
         actions={!isNew && (
           <>
-            <Button variant="outline" icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>{t('common.print')}</Button>
+            <Button variant="outline" icon={<Printer className="h-4 w-4" />} onClick={() => window.open(`/print/purchase/${id}`, '_blank')}>{t('common.print')}</Button>
             {can('suppliers.manage') && q.data!.status === 'DRAFT' && <Button variant="secondary" onClick={() => status.mutate('ORDERED')}>{t('suppliers.markOrdered')}</Button>}
             {can('suppliers.manage') && q.data!.status === 'RECEIVED' && (
               <Button variant="ghost" icon={<Undo2 className="h-4 w-4" />} loading={unreceive.isPending} onClick={async () => { const reason = await confirm({ message: t('suppliers.unreceiveConfirm'), danger: true, reason: { label: t('common.reason'), required: true } }); if (reason) unreceive.mutate(reason); }}>{t('suppliers.unreceive')}</Button>
