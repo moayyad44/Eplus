@@ -11,7 +11,7 @@ import { enqueue } from '../accounting/link';
 /** Direction of each movement type. ADJUSTMENT/STOCK_COUNT accept a signed quantity. */
 export const TXN_SIGN: Record<InventoryTxnType, 1 | -1 | 0> = {
   PURCHASE: 1, RECEIPT: 1, RETURN: 1, SALE_REVERSAL: 1,
-  ISSUE: -1, CONSUMPTION: -1, SALE: -1,
+  ISSUE: -1, CONSUMPTION: -1, SALE: -1, PURCHASE_REVERSAL: -1,
   ADJUSTMENT: 0, STOCK_COUNT: 0,
   TRANSFER_OUT: -1, TRANSFER_IN: 1,
 };

@@ -9,7 +9,7 @@ import { badRequest, notFound } from '../../lib/errors';
 import { requirePerm } from '../../middleware/auth';
 import { nextCounter, pad } from '../../lib/counters';
 import { D, num, r3 } from '../../lib/money';
-import { dateOnly } from '../../lib/dates';
+import { dateOnly, ymd } from '../../lib/dates';
 import { recordMovement, resolveWarehouse } from './service';
 import { enqueue } from '../accounting/link';
 
@@ -220,6 +220,51 @@ purchasesRouter.post(
       const row = await tx.purchaseOrder.update({ where: { id: before.id }, data: { status, ...(status === 'RECEIVED' && { receivedAt: new Date() }) } });
       if (status === 'RECEIVED') await enqueue(tx, 'po', row.id);
       await audit(tx, req.ctx, { action: 'purchase_order.status', entityType: 'purchase_order', entityId: row.id, summary: `${row.poNumber}: ${before.status} → ${status}${into}` });
+      return row;
+    });
+    res.json(po);
+  }),
+);
+
+/**
+ * Undo a receipt to correct the order: the received quantities leave the warehouses they came into
+ * (refused when some were already used), the purchase entry goes (or is reversed today in a closed period),
+ * and the order is back to «ordered» so it can be edited and received again.
+ */
+purchasesRouter.post(
+  '/:id/unreceive',
+  requirePerm('suppliers.manage'),
+  ah(async (req, res) => {
+    const { reason } = parse(z.object({ reason: z.string().trim().min(3, 'يرجى ذكر سبب إلغاء الاستلام').max(300) }), req.body);
+    const po = await prisma.$transaction(async (tx) => {
+      const before = await tx.purchaseOrder.findUnique({ where: { id: req.params.id } });
+      if (!before) throw notFound();
+      if (before.status !== 'RECEIVED') throw badRequest('أمر الشراء غير مستلم');
+      const paid = await tx.supplierPayment.count({ where: { purchaseOrderId: before.id, voidedAt: null } });
+      if (paid) throw badRequest('على أمر الشراء دفعات للمورد مربوطة به؛ ألغِ الدفعات أولاً من صفحة المورد');
+      const day = before.receivedAt && dateOnly(ymd(before.receivedAt));
+      if (day && await tx.fiscalPeriod.findFirst({ where: { status: 'CLOSED', startDate: { lte: day }, endDate: { gte: day } } })) {
+        throw badRequest('الفترة المحاسبية لتاريخ الاستلام مقفلة؛ لا يمكن إلغاء الاستلام');
+      }
+      // What this order put on the shelf (less any earlier reversal), per item and warehouse.
+      const moves = await tx.inventoryTransaction.findMany({ where: { referenceType: 'purchase_order', referenceId: before.id, type: { in: ['PURCHASE', 'PURCHASE_REVERSAL'] } } });
+      const net = new Map<string, { itemId: string; warehouseId: string; q: Prisma.Decimal; unitCost: Prisma.Decimal | null }>();
+      for (const m of moves) {
+        const k = `${m.itemId}|${m.warehouseId}`;
+        const cur = net.get(k) ?? { itemId: m.itemId, warehouseId: m.warehouseId, q: D(0), unitCost: m.unitCost };
+        cur.q = cur.q.add(m.quantity);
+        net.set(k, cur);
+      }
+      for (const n of net.values()) {
+        if (n.q.lte(0)) continue;
+        await recordMovement(tx, req.ctx, {
+          itemId: n.itemId, type: 'PURCHASE_REVERSAL', quantity: n.q, warehouseId: n.warehouseId, unitCost: n.unitCost, reason: `إلغاء استلام أمر شراء: ${reason}`,
+          reference: before.poNumber, referenceType: 'purchase_order', referenceId: before.id,
+        });
+      }
+      const row = await tx.purchaseOrder.update({ where: { id: before.id }, data: { status: 'ORDERED', receivedAt: null } });
+      await enqueue(tx, 'po', row.id);
+      await audit(tx, req.ctx, { action: 'purchase_order.unreceive', entityType: 'purchase_order', entityId: row.id, summary: `${row.poNumber}: إلغاء الاستلام — ${reason}` });
       return row;
     });
     res.json(po);

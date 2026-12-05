@@ -1567,6 +1567,8 @@ enum InventoryTxnType {
   STOCK_COUNT
   SALE
   SALE_REVERSAL
+  /// Taking back a received purchase order (undo receipt): the goods leave the warehouse they came into.
+  PURCHASE_REVERSAL
   TRANSFER_OUT
   TRANSFER_IN
 }

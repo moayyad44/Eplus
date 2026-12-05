@@ -8,7 +8,7 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { WarehouseSelect } from './shared';
 
 interface Row { id: string; type: string; quantity: number; balanceAfter: number; warehouseBalanceAfter: number | null; warehouse: { id: string; name: string } | null; reason: string | null; reference: string | null; createdAt: string; userName: string | null; item: { id: string; name: string; sku: string; unit: { symbol: string | null; name: string } | null } }
-const TYPES = ['PURCHASE', 'RECEIPT', 'ISSUE', 'CONSUMPTION', 'RETURN', 'ADJUSTMENT', 'STOCK_COUNT', 'SALE', 'SALE_REVERSAL', 'TRANSFER_OUT', 'TRANSFER_IN'];
+const TYPES = ['PURCHASE', 'RECEIPT', 'ISSUE', 'CONSUMPTION', 'RETURN', 'ADJUSTMENT', 'STOCK_COUNT', 'SALE', 'SALE_REVERSAL', 'PURCHASE_REVERSAL', 'TRANSFER_OUT', 'TRANSFER_IN'];
 
 export default function Transactions() {
   const { t } = useTranslation();

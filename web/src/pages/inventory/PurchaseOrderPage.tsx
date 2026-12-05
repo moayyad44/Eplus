@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { PackageCheck, Plus, Printer, Trash2 } from 'lucide-react';
+import { PackageCheck, Plus, Printer, Trash2, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -48,6 +48,8 @@ export default function PurchaseOrderPage() {
   }, { invalidate: [['purchases'], ['suppliers']], onSuccess: (r) => isNew && nav(`/purchases/${r.id}`, { replace: true }) });
   const status = useApiMutation((s: string) => api.post(`/purchases/${id}/status`, { status: s, ...(s === 'RECEIVED' && { warehouseId: receiving || defaultWh || null }) }), { invalidate: [['purchases'], ['suppliers'], ['inventory']], success: false, onSuccess: (_r, s) => { setReceiving(null); toast.success(s === 'RECEIVED' ? t('suppliers.received') : t('common.done')); } });
 
+  const unreceive = useApiMutation((reason: string) => api.post(`/purchases/${id}/unreceive`, { reason }), { invalidate: [['purchases'], ['suppliers'], ['inventory']], success: false, onSuccess: () => toast.success(t('suppliers.unreceived')) });
+
   if (!isNew && q.isLoading) return <PageLoader />;
   if (!isNew && (q.error || !q.data)) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const total = lines.reduce((a, l) => a + num(l.quantity) * num(l.unitCost), 0);
@@ -62,6 +64,9 @@ export default function PurchaseOrderPage() {
           <>
             <Button variant="outline" icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>{t('common.print')}</Button>
             {can('suppliers.manage') && q.data!.status === 'DRAFT' && <Button variant="secondary" onClick={() => status.mutate('ORDERED')}>{t('suppliers.markOrdered')}</Button>}
+            {can('suppliers.manage') && q.data!.status === 'RECEIVED' && (
+              <Button variant="ghost" icon={<Undo2 className="h-4 w-4" />} loading={unreceive.isPending} onClick={async () => { const reason = await confirm({ message: t('suppliers.unreceiveConfirm'), danger: true, reason: { label: t('common.reason'), required: true } }); if (reason) unreceive.mutate(reason); }}>{t('suppliers.unreceive')}</Button>
+            )}
             {can('suppliers.manage') && ['DRAFT', 'ORDERED'].includes(q.data!.status) && (
               <>
                 <Button variant="success" icon={<PackageCheck className="h-4 w-4" />} onClick={() => setReceiving(defaultWh)}>{t('suppliers.receive')}</Button>
