@@ -12,6 +12,8 @@ beforeAll(async () => {
   saved = (await prisma.setting.findUnique({ where: { key: 'financial' } }))?.value;
   // A role that may create invoices but not without a visit.
   const role = await prisma.role.create({ data: { key: 'billing_visit_only', name: 'فوترة من الزيارة فقط', permissions: { create: ['invoices.view', 'invoices.create', 'patients.view'].map((permissionKey) => ({ permissionKey })) } } });
+  // Templates are used only by the roles ticked on them.
+  for (const tp of await prisma.invoiceTemplate.findMany()) await prisma.invoiceTemplate.update({ where: { id: tp.id }, data: { allowedRoleKeys: { push: role.key } } });
   await prisma.user.create({ data: { username: 'bill.visit', fullName: 'موظف فوترة', passwordHash: await bcrypt.hash('Test@12345', 4), roleId: role.id } });
   [admin, clerk] = await Promise.all([login('admin'), login('bill.visit')]);
   const patient = await prisma.patient.findFirstOrThrow({ where: { deletedAt: null } });

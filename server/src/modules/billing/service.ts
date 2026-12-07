@@ -47,9 +47,8 @@ export interface InvoiceInput {
  * prices come from the catalog unless the service allows editing or the user holds invoices.price_override;
  * mandatory items of the chosen invoice template are enforced.
  */
-/** Who may invoice with a template: everyone when it names no role or user; the admin role always. */
+/** Who may invoice with a template: only the roles and users ticked on it (none = nobody); the admin role always. */
 export function templateAllowed(ctx: Ctx, t: { allowedRoleKeys: string[]; allowedUserIds: string[] }) {
-  if (!t.allowedRoleKeys.length && !t.allowedUserIds.length) return true;
   return ctx.roleKey === 'admin' || t.allowedRoleKeys.includes(ctx.roleKey) || t.allowedUserIds.includes(ctx.userId);
 }
 

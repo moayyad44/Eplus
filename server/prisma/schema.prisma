@@ -855,7 +855,7 @@ model InvoiceTemplate {
   description String?
   isDefault   Boolean  @default(false)
   isActive    Boolean  @default(true)
-  /// Who may invoice with it: these roles (by key) and these users. Both empty = everyone. The admin role always may.
+  /// Who may invoice with it: these roles (by key) and these users only (none = nobody). The admin role always may.
   allowedRoleKeys String[] @default([])
   allowedUserIds  String[] @default([])
   createdAt   DateTime @default(now())

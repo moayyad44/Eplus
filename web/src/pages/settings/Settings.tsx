@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Plus, Trash2, Upload, X } from 'lucide-react';
+import { Plus, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -338,6 +338,7 @@ function Templates() {
   const list = useQuery({ queryKey: ['catalog', 'invoice-templates', 'all'], queryFn: () => api.get<InvoiceTemplate[]>('/settings/invoice-templates', { all: 'true' }) });
   const services = useQuery({ queryKey: ['catalog', 'services'], queryFn: () => api.get<Service[]>('/settings/services') });
   const [edit, setEdit] = useState<{ id?: string; name: string; description: string; isDefault: boolean; isActive: boolean; allowedRoleKeys: string[]; allowedUserIds: string[]; items: { serviceId: string; quantity: number; isMandatory: boolean }[] } | null>(null);
+  const [perms, setPerms] = useState(false);
   const roles = useRoles();
   const users = useQuery({ queryKey: ['users', 'lookup', 'all'], queryFn: () => api.get<{ id: string; fullName: string }[]>('/users/lookup'), staleTime: 5 * 60_000 });
   const roleName = (k: string) => roles.data?.find((r) => r.key === k)?.name ?? k;
@@ -366,7 +367,7 @@ function Templates() {
                 </>
               )}
             />
-            <p className="mb-2 text-xs text-ink-muted">{t('settings.templates.allowed')}: <b className="text-ink">{tpl.allowedRoleKeys?.length || tpl.allowedUserIds?.length ? [...tpl.allowedRoleKeys.map(roleName), ...tpl.allowedUserIds.map(userName)].join('، ') : t('settings.templates.everyone')}</b></p>
+            <p className="mb-2 text-xs text-ink-muted">{t('settings.templates.allowed')}: <b className="text-ink">{tpl.allowedRoleKeys?.length || tpl.allowedUserIds?.length ? [...tpl.allowedRoleKeys.map(roleName), ...tpl.allowedUserIds.map(userName)].join('، ') : t('settings.templates.nobody')}</b></p>
             {tpl.items.length ? (
               <ul className="space-y-1 text-sm">{tpl.items.map((i) => <li key={i.id} className="flex justify-between"><span>{i.service.name} × {num(i.quantity)} {i.isMandatory && <Badge tone="primary" dot={false}>{t('settings.templates.mandatory')}</Badge>}</span><span className="tabular-nums">{money(i.service.price)}</span></li>)}</ul>
             ) : <p className="text-sm text-ink-muted">—</p>}
@@ -382,27 +383,12 @@ function Templates() {
               <Checkbox label={t('settings.templates.isDefault')} checked={edit.isDefault} onChange={(e) => setEdit({ ...edit, isDefault: e.target.checked })} />
               <Checkbox label={t('common.active')} checked={edit.isActive} onChange={(e) => setEdit({ ...edit, isActive: e.target.checked })} />
             </div>
-            <div className="rounded-xl border border-line p-3">
-              <p className="text-sm font-bold">{t('settings.templates.allowed')}</p>
-              <p className="mb-2 text-xs text-ink-muted">{t('settings.templates.allowedHint')}</p>
-              <p className="mb-1 text-xs font-semibold">{t('settings.templates.roles')}</p>
-              <div className="mb-3 flex flex-wrap gap-x-5 gap-y-1">
-                {roles.data?.filter((r) => r.key !== 'admin').map((r) => (
-                  <Checkbox key={r.id} label={r.name} checked={edit.allowedRoleKeys.includes(r.key)} onChange={(e) => setEdit({ ...edit, allowedRoleKeys: e.target.checked ? [...edit.allowedRoleKeys, r.key] : edit.allowedRoleKeys.filter((k) => k !== r.key) })} />
-                ))}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3">
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="font-bold">{t('settings.templates.allowed')}</p>
+                <p className="text-xs text-ink-muted">{edit.allowedRoleKeys.length || edit.allowedUserIds.length ? [...edit.allowedRoleKeys.map(roleName), ...edit.allowedUserIds.map(userName)].join('، ') : t('settings.templates.nobody')}</p>
               </div>
-              <p className="mb-1 text-xs font-semibold">{t('settings.templates.users')}</p>
-              <div className="mb-2 flex flex-wrap gap-2">
-                {edit.allowedUserIds.map((uid) => (
-                  <span key={uid} className="inline-flex items-center gap-1 rounded-full bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-800">
-                    {userName(uid)}
-                    <button type="button" aria-label={t('common.remove')} onClick={() => setEdit({ ...edit, allowedUserIds: edit.allowedUserIds.filter((x) => x !== uid) })}><X className="h-3 w-3" /></button>
-                  </span>
-                ))}
-              </div>
-              <Select value="" onChange={(e) => e.target.value && setEdit({ ...edit, allowedUserIds: [...edit.allowedUserIds, e.target.value] })} placeholder={t('settings.templates.addUser')}>
-                {users.data?.filter((u) => !edit.allowedUserIds.includes(u.id)).map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
-              </Select>
+              <Button size="sm" variant="outline" icon={<ShieldCheck className="h-4 w-4" />} onClick={() => setPerms(true)}>{t('settings.templates.permissions')}</Button>
             </div>
             <p className="text-sm font-bold">{t('settings.templates.items')}</p>
             {edit.items.map((it, i) => (
@@ -416,6 +402,29 @@ function Templates() {
               </div>
             ))}
             <Button size="sm" variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => setEdit({ ...edit, items: [...edit.items, { serviceId: '', quantity: 1, isMandatory: true }] })}>{t('settings.templates.addItem')}</Button>
+          </div>
+        </Dialog>
+      )}
+      {edit && perms && (
+        <Dialog open onClose={() => setPerms(false)} title={`${t('settings.templates.permissions')}: ${edit.name || t('settings.templates.new')}`} footer={<Button onClick={() => setPerms(false)}>{t('common.done')}</Button>}>
+          <div className="space-y-1">
+            <div className="mb-2 flex gap-2">
+              <Button size="sm" variant="secondary" onClick={() => setEdit({ ...edit, allowedRoleKeys: (roles.data ?? []).filter((r) => r.key !== 'admin').map((r) => r.key) })}>{t('settings.templates.allRoles')}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setEdit({ ...edit, allowedRoleKeys: [], allowedUserIds: [] })}>{t('settings.templates.clear')}</Button>
+            </div>
+              <p className="mb-2 text-xs text-ink-muted">{t('settings.templates.allowedHint')}</p>
+              <p className="mb-1 text-xs font-semibold">{t('settings.templates.roles')}</p>
+              <div className="mb-3 flex flex-wrap gap-x-5 gap-y-1">
+                {roles.data?.filter((r) => r.key !== 'admin').map((r) => (
+                  <Checkbox key={r.id} label={r.name} checked={edit.allowedRoleKeys.includes(r.key)} onChange={(e) => setEdit({ ...edit, allowedRoleKeys: e.target.checked ? [...edit.allowedRoleKeys, r.key] : edit.allowedRoleKeys.filter((k) => k !== r.key) })} />
+                ))}
+              </div>
+              <p className="mb-1 text-xs font-semibold">{t('settings.templates.users')}</p>
+              <div className="grid max-h-64 gap-y-1 overflow-y-auto rounded-lg border border-line p-2 sm:grid-cols-2">
+                {users.data?.map((u) => (
+                  <Checkbox key={u.id} label={u.fullName} checked={edit.allowedUserIds.includes(u.id)} onChange={(e) => setEdit({ ...edit, allowedUserIds: e.target.checked ? [...edit.allowedUserIds, u.id] : edit.allowedUserIds.filter((x) => x !== u.id) })} />
+                ))}
+              </div>
           </div>
         </Dialog>
       )}

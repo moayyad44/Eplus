@@ -141,10 +141,12 @@ async function main() {
     update: {},
   });
   if (!(await prisma.invoiceTemplate.findFirst())) {
+    // Every role that can create invoices may use the starting templates (adjustable per template in Settings).
+    const allowedRoleKeys = DEFAULT_ROLES.filter((r) => r.key !== 'admin' && r.permissions.includes('invoices.create')).map((r) => r.key);
     await prisma.invoiceTemplate.create({
-      data: { name: 'فاتورة كشف (مع كشفية)', description: 'تتضمن الكشفية كمادة إجبارية', isDefault: true, items: { create: [{ serviceId: exam.id, quantity: 1, isMandatory: true }] } },
+      data: { name: 'فاتورة كشف (مع كشفية)', description: 'تتضمن الكشفية كمادة إجبارية', isDefault: true, allowedRoleKeys, items: { create: [{ serviceId: exam.id, quantity: 1, isMandatory: true }] } },
     });
-    await prisma.invoiceTemplate.create({ data: { name: 'فاتورة خدمات (بدون كشفية)', description: 'للمراجعات والخدمات والمواد فقط — نفس الترقيم التسلسلي' } });
+    await prisma.invoiceTemplate.create({ data: { allowedRoleKeys, name: 'فاتورة خدمات (بدون كشفية)', description: 'للمراجعات والخدمات والمواد فقط — نفس الترقيم التسلسلي' } });
   }
 
   // First administrator

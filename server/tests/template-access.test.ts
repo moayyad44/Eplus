@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { prisma } from '../src/lib/prisma';
 import { login, type Client } from './helpers';
 
-/** Invoice templates limited to roles and users: others neither see nor use them; the admin always may. */
+/** Invoice templates are used only by the roles and users ticked on them (none = nobody); the admin always may. */
 let admin: Client, reception: Client, other: Client;
 let otherId: string, tplId: string;
 let body: Record<string, unknown>;
@@ -35,6 +35,11 @@ describe('invoice templates per role and user', () => {
     expect((await admin.put(`/api/settings/invoice-templates/${tplId}`, { name: 'نموذج الاستقبال فقط', items: [], allowedRoleKeys: ['receptionist'], allowedUserIds: [otherId] })).status).toBe(200);
     expect(ids(await other.get('/api/settings/invoice-templates'))).toContain(tplId);
     expect((await other.post('/api/billing/invoices', body)).status).toBe(201);
+    // nothing ticked: nobody but the admin
+    expect((await admin.put(`/api/settings/invoice-templates/${tplId}`, { name: 'نموذج الاستقبال فقط', items: [] })).status).toBe(200);
+    expect(ids(await reception.get('/api/settings/invoice-templates'))).not.toContain(tplId);
+    expect((await reception.post('/api/billing/invoices', body)).status).toBe(403);
+    expect(ids(await admin.get('/api/settings/invoice-templates'))).toContain(tplId);
     // an unknown role is refused
     expect((await admin.put(`/api/settings/invoice-templates/${tplId}`, { name: 'x', items: [], allowedRoleKeys: ['no_such_role'] })).status).toBe(400);
   });
