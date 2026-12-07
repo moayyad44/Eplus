@@ -41,6 +41,7 @@ export const PERMISSIONS = {
   'invoices.view': { module: 'billing', description: 'عرض الفواتير' },
   'invoices.create': { module: 'billing', description: 'إنشاء وإصدار الفواتير' },
   'invoices.update': { module: 'billing', description: 'تعديل الفواتير المسودة' },
+  'invoices.edit_issued': { module: 'billing', description: 'تعديل فاتورة تأمين صادرة لم تُرسل للفوترة الوطنية ومطالبتها لم تُرسل للشركة' },
   'invoices.without_visit': { module: 'billing', description: 'إنشاء فاتورة بدون زيارة (بيع مباشر أو تصحيح) عند تفعيل «الفاتورة تحتاج زيارة»' },
   'invoices.discount': { module: 'billing', description: 'منح الخصومات' },
   'invoices.price_override': { module: 'billing', description: 'تعديل سعر البند' },

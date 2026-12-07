@@ -7,13 +7,13 @@ import { nextCounter, pad } from '../../lib/counters';
 import { AppError, badRequest, forbidden, notFound } from '../../lib/errors';
 import { D, r3 } from '../../lib/money';
 import { getSetting } from '../../lib/settings';
-import { addDays, ymd } from '../../lib/dates';
+import { addDays, dateOnly, ymd } from '../../lib/dates';
 import { recordMovement, saleWarehouse } from '../inventory/service';
-import { enqueue, enqueueInvoicePayments } from '../accounting/link';
+import { EDIT_REVERSAL, enqueue, enqueueInvoicePayments } from '../accounting/link';
 import { trackVisa } from '../accounting/visa';
 import { changeVisitStatus } from '../visits/service';
 import { computeCoverage, contractPrice, usableMembership, type MembershipWithContract } from '../insurance/coverage';
-import { cancelClaimWithInvoice, createClaimForInvoice } from '../insurance/claims';
+import { assertClaimEditable, cancelClaimWithInvoice, createClaimForInvoice, syncClaimWithInvoice } from '../insurance/claims';
 import { onInvoiceCancel, onInvoiceDateChange, prepareSaleDocs } from '../einvoice/service';
 import { awardForInvoice, clawbackForInvoice } from '../ecoin/earn';
 
@@ -176,13 +176,22 @@ export async function buildInvoice(tx: Tx, ctx: Ctx, input: InvoiceInput) {
  * Deducts stock for catalog items linked to inventory (e.g. medications sold by the clinic), from the sales
  * warehouse. Cancelling puts back exactly what was taken, into the warehouse it was taken from.
  */
-async function moveStockForInvoice(tx: Tx, ctx: Ctx, invoiceId: string, invoiceNumber: string, reverse: boolean) {
+async function moveStockForInvoice(tx: Tx, ctx: Ctx, invoiceId: string, invoiceNumber: string, reverse: boolean, reason = 'إلغاء فاتورة') {
   if (reverse) {
-    const sold = await tx.inventoryTransaction.findMany({ where: { referenceType: 'invoice', referenceId: invoiceId, type: 'SALE' }, orderBy: { createdAt: 'asc' } });
-    for (const s of sold) {
+    // What is still out for this invoice (sold, less what an earlier edit already put back), per item and warehouse.
+    const moves = await tx.inventoryTransaction.findMany({ where: { referenceType: 'invoice', referenceId: invoiceId, type: { in: ['SALE', 'SALE_REVERSAL'] } }, orderBy: { createdAt: 'asc' } });
+    const out = new Map<string, { itemId: string; warehouseId: string; q: Prisma.Decimal }>();
+    for (const m of moves) {
+      const k = `${m.itemId}|${m.warehouseId}`;
+      const cur = out.get(k) ?? { itemId: m.itemId, warehouseId: m.warehouseId, q: D(0) };
+      cur.q = cur.q.sub(m.quantity); // SALE rows are negative, reversals positive
+      out.set(k, cur);
+    }
+    for (const o of out.values()) {
+      if (o.q.lte(0)) continue;
       await recordMovement(tx, ctx, {
-        itemId: s.itemId, type: 'SALE_REVERSAL', quantity: D(s.quantity).neg(), warehouseId: s.warehouseId,
-        reason: 'إلغاء فاتورة', reference: invoiceNumber, referenceType: 'invoice', referenceId: invoiceId,
+        itemId: o.itemId, type: 'SALE_REVERSAL', quantity: o.q, warehouseId: o.warehouseId,
+        reason, reference: invoiceNumber, referenceType: 'invoice', referenceId: invoiceId,
       });
     }
     return;
@@ -238,6 +247,44 @@ export async function issueInvoice(tx: Tx, ctx: Ctx, invoiceId: string) {
     if (visit?.status === 'WAITING_PAYMENT') await changeVisitStatus(tx, ctx, inv.visitId, 'COMPLETED', 'لا يوجد مبلغ على المريض', { system: true });
   }
   return updated;
+}
+
+/**
+ * Editing an issued insurance invoice that was never sent: not to national e-invoicing (no document) and its claim
+ * not sent to the company. Same number and date; lines, shares, stock, claim and accounting entry follow the edit.
+ * A patient who already paid more than the new share keeps the extra as an overpayment, refunded from the invoice.
+ */
+export async function editIssuedInvoice(tx: Tx, ctx: Ctx, invoiceId: string, input: InvoiceInput) {
+  await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${invoiceId} FOR UPDATE`;
+  const before = await tx.invoice.findUnique({ where: { id: invoiceId }, include: { items: true } });
+  if (!before) throw notFound();
+  if (!can(ctx, 'invoices.edit_issued')) throw forbidden('لا تملك صلاحية تعديل فاتورة صادرة');
+  if (before.status === 'DRAFT' || before.status === 'CANCELLED' || !before.invoiceNumber || !before.issuedAt) throw badRequest('الفاتورة ليست صادرة');
+  if (before.payerType !== 'INSURANCE') throw badRequest('تعديل الفاتورة الصادرة متاح لفواتير التأمين فقط. للفواتير النقدية: ألغِ الفاتورة وأصدر غيرها');
+  if (input.patientId !== before.patientId) throw badRequest('لا يمكن تغيير المريض في فاتورة صادرة');
+  if (await tx.eInvoice.count({ where: { invoiceId, status: { not: 'VOID' } } })) throw badRequest('لا يمكن تعديل الفاتورة: لها مستند في نظام الفوترة الوطني. ألغِها وأصدر غيرها');
+  await assertClaimEditable(tx, invoiceId);
+  const day = dateOnly(ymd(before.issuedAt));
+  if (await tx.fiscalPeriod.findFirst({ where: { status: 'CLOSED', startDate: { lte: day }, endDate: { gte: day } } })) throw badRequest('الفترة المحاسبية لتاريخ الفاتورة مقفلة؛ لا يمكن تعديلها');
+
+  const built = await buildInvoice(tx, ctx, { ...input, visitId: before.visitId, excludeInvoiceId: invoiceId });
+  // Stock: what this invoice took goes back, then the new lines are taken.
+  await moveStockForInvoice(tx, ctx, invoiceId, before.invoiceNumber, true, EDIT_REVERSAL);
+  await tx.insuranceClaimItem.deleteMany({ where: { claim: { invoiceId } } });
+  await tx.invoiceItem.deleteMany({ where: { invoiceId } });
+  await tx.invoice.update({ where: { id: invoiceId }, data: { ...built.header, visitId: before.visitId, items: { create: built.items } } });
+  await moveStockForInvoice(tx, ctx, invoiceId, before.invoiceNumber, false);
+  const after = await recomputeInvoice(tx, invoiceId);
+  await syncClaimWithInvoice(tx, ctx, invoiceId);
+  await audit(tx, ctx, {
+    action: 'invoice.edit_issued', entityType: 'invoice', entityId: invoiceId,
+    summary: `تعديل الفاتورة الصادرة ${before.invoiceNumber}: ${D(before.total).toNumber()} ← ${D(after.total).toNumber()} (حصة التأمين ${D(before.insuranceShare).toNumber()} ← ${D(after.insuranceShare).toNumber()}، حصة المريض ${D(before.patientShare).toNumber()} ← ${D(after.patientShare).toNumber()})`,
+    before: { total: before.total, insuranceShare: before.insuranceShare, patientShare: before.patientShare, items: before.items.map((i) => ({ d: i.description, q: i.quantity, p: i.unitPrice, ins: i.insuranceShare })) },
+    after: { total: after.total, insuranceShare: after.insuranceShare, patientShare: after.patientShare, items: built.items.map((i) => ({ d: i.description, q: i.quantity, p: i.unitPrice, ins: i.insuranceShare })) },
+  });
+  await enqueue(tx, 'invoice', invoiceId);
+  await enqueueInvoicePayments(tx, invoiceId);
+  return after;
 }
 
 /** Recalculates paid/refunded/balance/status from the payment rows (single source of truth). */

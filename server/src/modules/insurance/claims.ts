@@ -135,6 +135,42 @@ export async function createClaimForInvoice(tx: Tx, ctx: Ctx, invoiceId: string)
   return claim;
 }
 
+/** Editing an issued invoice: allowed while its claim was not sent to the company (draft or ready) and nothing was settled. */
+export async function assertClaimEditable(tx: Tx, invoiceId: string) {
+  const c = await tx.insuranceClaim.findUnique({ where: { invoiceId } });
+  if (!c || c.status === 'CANCELLED') return;
+  const settled = [c.approvedAmount, c.rejectedAmount, c.paidAmount, c.transferredAmount, c.writtenOffAmount, c.submittedAmount].some((v) => D(v).gt(0));
+  if (!['DRAFT', 'READY'].includes(c.workflowStatus) || settled) {
+    throw new AppError(409, 'CLAIM_SENT', `لا يمكن تعديل الفاتورة: مطالبة التأمين ${c.claimNumber} أُرسلت للشركة. صحّحها من صفحة المطالبة`);
+  }
+}
+
+/** After an issued invoice was edited: its claim follows the new lines and company share (created, updated or cancelled). */
+export async function syncClaimWithInvoice(tx: Tx, ctx: Ctx, invoiceId: string) {
+  const c = await tx.insuranceClaim.findUnique({ where: { invoiceId } });
+  const inv = await tx.invoice.findUniqueOrThrow({ where: { id: invoiceId }, include: { items: true } });
+  if (!c || c.status === 'CANCELLED') {
+    if (c) return null; // a cancelled claim stays cancelled (one claim per invoice)
+    return createClaimForInvoice(tx, ctx, invoiceId);
+  }
+  if (!inv.insuranceCompanyId || D(inv.insuranceShare).lte(0)) return cancelClaimWithInvoice(tx, ctx, invoiceId, 'تعديل الفاتورة: لا حصة على شركة التأمين');
+  return act(tx, ctx, c.id, 'insurance.claim.update', (x) => `تحديث المطالبة ${x.claimNumber} بعد تعديل الفاتورة ${inv.invoiceNumber}: ${D(x.insuranceAmount).toNumber()}`, async () => {
+    await tx.insuranceClaim.update({
+      where: { id: c.id },
+      data: {
+        totalAmount: inv.total, insuranceAmount: inv.insuranceShare, patientAmount: inv.patientShare, doctorId: inv.doctorId,
+        items: {
+          create: inv.items.filter((i) => D(i.insuranceShare).gt(0)).map((i) => ({
+            invoiceItemId: i.id, serviceId: i.serviceId, description: i.description, quantity: i.quantity, unitPrice: i.unitPrice,
+            totalAmount: i.lineTotal, insuranceAmount: i.insuranceShare,
+          })),
+        },
+      },
+    });
+    await addEvent(tx, ctx, c.id, 'NOTE', {}, { notes: `تعديل الفاتورة ${inv.invoiceNumber}: حصة التأمين ${D(c.insuranceAmount).toNumber()} ← ${D(inv.insuranceShare).toNumber()}` });
+  });
+}
+
 /** Called when an invoice is cancelled. Refused once the company approved, paid or anything was settled. */
 export async function cancelClaimWithInvoice(tx: Tx, ctx: Ctx, invoiceId: string, reason: string) {
   const c = await tx.insuranceClaim.findUnique({ where: { invoiceId } });

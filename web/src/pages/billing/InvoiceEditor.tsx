@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Lock, ShieldCheck, Trash2, Wallet } from 'lucide-react';
+import { AlertTriangle, Lock, Save, ShieldCheck, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -161,6 +161,8 @@ export default function InvoiceEditor() {
   const shown = pv ? { subtotal: num(pv.subtotal), disc: num(pv.discountTotal) - num(invoiceDiscount), tax: num(pv.taxTotal), total: num(pv.total) } : totals;
 
   // «الفاتورة تحتاج زيارة» and no permission to invoice without one: the server refuses, so saving is not offered.
+  // Correcting an issued insurance invoice in place (same number): one save button, no payment here.
+  const issued = !!id && !!draft.data && draft.data.status !== 'DRAFT';
   const needsVisit = !visitId && !draft.data?.visit?.id && !!fin.data?.financial.requireVisit && !can('invoices.without_visit');
   const canPrice = can('invoices.price_override');
   const canDiscount = can('invoices.discount');
@@ -185,7 +187,8 @@ export default function InvoiceEditor() {
 
   return (
     <div>
-      <PageHeader title={id ? t('billing.editDraft') : t('billing.newInvoice')} />
+      <PageHeader title={issued ? t('billing.editIssued', { number: draft.data!.invoiceNumber }) : id ? t('billing.editDraft') : t('billing.newInvoice')} />
+      {issued && <p className="mb-4 rounded-xl bg-primary-50 px-4 py-3 text-sm text-primary-800">{t('billing.editIssuedHint')}</p>}
       {needsVisit && <p className="mb-4 rounded-xl bg-warning-50 px-4 py-3 text-sm font-semibold text-warning-800">{t('billing.needsVisit')}</p>}
       {suggest.data?.alreadyInvoiced && <p className="mb-4 rounded-xl bg-warning-50 px-4 py-2 text-sm text-warning-700">{t('billing.alreadyInvoiced')}</p>}
       {loaded && (() => {
@@ -213,7 +216,7 @@ export default function InvoiceEditor() {
           <Card>
             <div className="grid gap-3 md:grid-cols-2">
               <Field group label={t('common.patient')} required error={save.fieldErrors.patientId}>
-                <PatientPicker value={patient} onChange={(p) => { setPatient(p); setPayer(null); }} invalid={!!save.fieldErrors.patientId} />
+                {issued ? <Input value={patient?.fullName ?? ''} disabled /> : <PatientPicker value={patient} onChange={(p) => { setPatient(p); setPayer(null); }} invalid={!!save.fieldErrors.patientId} />}
               </Field>
               <Field label={t('billing.template')} hint={t('billing.templateHint')}>
                 <Select value={templateId} onChange={(e) => changeTemplate(e.target.value)}>
@@ -223,7 +226,7 @@ export default function InvoiceEditor() {
                 </Select>
               </Field>
               <Field label={t('billing.invoiceDate')} hint={can('invoices.backdate') ? undefined : t('billing.invoiceDateLocked')} error={save.fieldErrors.invoiceDate}>
-                <Input type="date" value={invoiceDate} max={ymd()} disabled={!can('invoices.backdate')} onChange={(e) => setInvoiceDate(e.target.value || ymd())} />
+                <Input type="date" value={invoiceDate} max={ymd()} disabled={issued || !can('invoices.backdate')} onChange={(e) => setInvoiceDate(e.target.value || ymd())} />
               </Field>
               {patient && insuranceUi && (
                 <Field group label={t('ins.payer.label')} className="md:col-span-2">
@@ -340,11 +343,17 @@ export default function InvoiceEditor() {
             </dl>
             {save.fieldErrors.items && <p className="mt-2 text-xs text-danger-600">{save.fieldErrors.items}</p>}
             <div className="mt-5 space-y-2">
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-primary-600" checked={payAfter} onChange={(e) => setPayAfter(e.target.checked)} />{t('billing.payNow')}</label>
-              <Button size="lg" className="w-full" icon={<Wallet className="h-5 w-5" />} disabled={needsVisit || !patient || !lines.length || !!previewError} loading={save.isPending && save.variables === true} onClick={() => save.mutate(true)}>
-                {payAfter ? t('billing.issueAndPay') : `${t('billing.issue')} — ${t('billing.leaveUnpaid')}`}
-              </Button>
-              {can('invoices.update') && <Button variant="outline" className="w-full" disabled={needsVisit || !patient || !lines.length} loading={save.isPending && save.variables === false} onClick={() => save.mutate(false)}>{t('billing.saveDraft')}</Button>}
+              {issued ? (
+                <Button size="lg" className="w-full" icon={<Save className="h-5 w-5" />} disabled={!patient || !lines.length || !!previewError} loading={save.isPending} onClick={() => save.mutate(false)}>{t('billing.saveEdit')}</Button>
+              ) : (
+                <>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-primary-600" checked={payAfter} onChange={(e) => setPayAfter(e.target.checked)} />{t('billing.payNow')}</label>
+                <Button size="lg" className="w-full" icon={<Wallet className="h-5 w-5" />} disabled={needsVisit || !patient || !lines.length || !!previewError} loading={save.isPending && save.variables === true} onClick={() => save.mutate(true)}>
+                  {payAfter ? t('billing.issueAndPay') : `${t('billing.issue')} — ${t('billing.leaveUnpaid')}`}
+                </Button>
+                {can('invoices.update') && <Button variant="outline" className="w-full" disabled={needsVisit || !patient || !lines.length} loading={save.isPending && save.variables === false} onClick={() => save.mutate(false)}>{t('billing.saveDraft')}</Button>}
+                </>
+              )}
             </div>
           </Card>
         </aside>

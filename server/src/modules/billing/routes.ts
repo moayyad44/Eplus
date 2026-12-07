@@ -5,11 +5,11 @@ import { prisma } from '../../lib/prisma';
 import { ah, nullableStr, optionalDate, pageQuery, paged, paginate, sortBy } from '../../lib/http';
 import { parse } from '../../lib/validate';
 import { audit } from '../../lib/audit';
-import { badRequest, notFound } from '../../lib/errors';
+import { badRequest, forbidden, notFound } from '../../lib/errors';
 import { requireAnyPerm, requirePerm } from '../../middleware/auth';
 import { ageFrom, rangeFromQuery } from '../../lib/dates';
 import { flushInvoice } from '../einvoice/service';
-import { addPayment, buildInvoice, cancelInvoice, changeInvoiceDate, changePaymentDate, issueInvoice, overpaidOf, recomputeInvoice, requestedInvoiceDate } from './service';
+import { addPayment, buildInvoice, cancelInvoice, changeInvoiceDate, changePaymentDate, editIssuedInvoice, issueInvoice, overpaidOf, recomputeInvoice, requestedInvoiceDate } from './service';
 import { enqueueInvoicePayments } from '../accounting/link';
 import { trackVisa } from '../accounting/visa';
 
@@ -58,7 +58,7 @@ const detailInclude = {
   insuranceCompany: { select: { id: true, nameAr: true, nameEn: true } },
   insuranceContract: { select: { id: true, name: true } },
   patientInsurance: { select: { id: true, memberId: true, cardNumber: true, policyNumber: true, priority: true, endDate: true, status: true } },
-  claim: { select: { id: true, claimNumber: true, status: true, insuranceAmount: true, approvedAmount: true, rejectedAmount: true, paidAmount: true, transferredAmount: true, writtenOffAmount: true, outstandingAmount: true } },
+  claim: { select: { id: true, claimNumber: true, status: true, workflowStatus: true, submittedAmount: true, insuranceAmount: true, approvedAmount: true, rejectedAmount: true, paidAmount: true, transferredAmount: true, writtenOffAmount: true, outstandingAmount: true } },
   payments: { orderBy: { paidAt: 'asc' }, include: { method: { select: { id: true, name: true, code: true } } } },
 } satisfies Prisma.InvoiceInclude;
 
@@ -67,7 +67,13 @@ async function loadInvoice(id: string) {
   if (!inv) throw notFound('الفاتورة غير موجودة');
   const userIds = [inv.createdById, inv.cancelledById, ...inv.payments.flatMap((p) => [p.receivedById, p.voidedById])].filter(Boolean) as string[];
   const users = await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, fullName: true } });
-  return { ...inv, overpaid: overpaidOf(inv), patient: { ...inv.patient, age: ageFrom(inv.patient.dateOfBirth) }, userNames: Object.fromEntries(users.map((u) => [u.id, u.fullName])) };
+  // An issued insurance invoice can be corrected in place while it was sent nowhere: no national e-invoicing
+  // document and its claim not sent to the company (the server checks again on save).
+  const c = inv.claim;
+  const claimOpen = !c || c.status === 'CANCELLED' || (['DRAFT', 'READY'].includes(c.workflowStatus) && [c.approvedAmount, c.rejectedAmount, c.paidAmount, c.transferredAmount, c.writtenOffAmount, c.submittedAmount].every((v) => Number(v) === 0));
+  const editableIssued = inv.payerType === 'INSURANCE' && !['DRAFT', 'CANCELLED'].includes(inv.status) && claimOpen
+    && !(await prisma.eInvoice.count({ where: { invoiceId: inv.id, status: { not: 'VOID' } } }));
+  return { ...inv, editableIssued, overpaid: overpaidOf(inv), patient: { ...inv.patient, age: ageFrom(inv.patient.dateOfBirth) }, userNames: Object.fromEntries(users.map((u) => [u.id, u.fullName])) };
 }
 
 // ── Invoices ──
@@ -213,9 +219,18 @@ billingRouter.post(
 
 billingRouter.put(
   '/invoices/:id',
-  requirePerm('invoices.update'),
+  requireAnyPerm('invoices.update', 'invoices.edit_issued'),
   ah(async (req, res) => {
     const body = parse(invoiceBody.omit({ payment: true }), req.body);
+    const current = await prisma.invoice.findUnique({ where: { id: req.params.id }, select: { status: true } });
+    if (!current) throw notFound();
+    // An issued insurance invoice never sent anywhere can be corrected in place (same number).
+    if (current.status !== 'DRAFT') {
+      await prisma.$transaction((tx) => editIssuedInvoice(tx, req.ctx, req.params.id, body));
+      res.json(await loadInvoice(req.params.id));
+      return;
+    }
+    if (!req.ctx.perms.has('invoices.update')) throw forbidden();
     await prisma.$transaction(async (tx) => {
       const before = await tx.invoice.findUnique({ where: { id: req.params.id }, include: { items: true } });
       if (!before) throw notFound();

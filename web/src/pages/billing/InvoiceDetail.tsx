@@ -55,6 +55,7 @@ export default function InvoiceDetail() {
         actions={
           <>
             {inv.status === 'DRAFT' && can('invoices.update') && <Button variant="outline" icon={<Pencil className="h-4 w-4" />} onClick={() => nav(`/billing/invoices/${inv.id}/edit`)}>{t('common.edit')}</Button>}
+            {inv.editableIssued && can('invoices.edit_issued') && <Button variant="outline" icon={<Pencil className="h-4 w-4" />} onClick={() => nav(`/billing/invoices/${inv.id}/edit`)}>{t('billing.editIssuedBtn')}</Button>}
             {inv.status === 'DRAFT' && can('invoices.create') && <Button icon={<Send className="h-4 w-4" />} loading={issue.isPending} onClick={() => issue.mutate(undefined)}>{t('billing.issue')}</Button>}
             {open && can('payments.create') && <Button variant="success" icon={<Wallet className="h-4 w-4" />} onClick={() => setPayMode('PAYMENT')}>{t('billing.addPayment')}</Button>}
             {inv.status !== 'DRAFT' && (

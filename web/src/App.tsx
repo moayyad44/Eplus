@@ -171,7 +171,7 @@ export default function App() {
         <Route path="lab/:id" element={<Guard any={['lab.view']}><LabOrderDetail /></Guard>} />
         <Route path="billing/invoices" element={<Guard any={['invoices.view']}><Invoices /></Guard>} />
         <Route path="billing/invoices/new" element={<Guard any={['invoices.create']}><InvoiceEditor /></Guard>} />
-        <Route path="billing/invoices/:id/edit" element={<Guard any={['invoices.update']}><InvoiceEditor /></Guard>} />
+        <Route path="billing/invoices/:id/edit" element={<Guard any={['invoices.update', 'invoices.edit_issued']}><InvoiceEditor /></Guard>} />
         <Route path="billing/invoices/:id" element={<Guard any={['invoices.view']}><InvoiceDetail /></Guard>} />
         <Route path="billing/outstanding" element={<Guard any={['invoices.view']}><Outstanding /></Guard>} />
         <Route path="billing/cashier" element={<Guard any={['cashier.view']}><Cashier /></Guard>} />
