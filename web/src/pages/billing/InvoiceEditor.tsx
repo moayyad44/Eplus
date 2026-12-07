@@ -218,6 +218,8 @@ export default function InvoiceEditor() {
               <Field label={t('billing.template')} hint={t('billing.templateHint')}>
                 <Select value={templateId} onChange={(e) => changeTemplate(e.target.value)}>
                   {templates.data?.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  {/* a draft keeps its template even when it is no longer offered to this user */}
+                  {draft.data?.template && !templates.data?.some((x) => x.id === draft.data!.template!.id) && <option value={draft.data.template.id}>{draft.data.template.name}</option>}
                 </Select>
               </Field>
               <Field label={t('billing.invoiceDate')} hint={can('invoices.backdate') ? undefined : t('billing.invoiceDateLocked')} error={save.fieldErrors.invoiceDate}>

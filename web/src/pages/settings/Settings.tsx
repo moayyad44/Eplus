@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Plus, Trash2, Upload } from 'lucide-react';
+import { Plus, Trash2, Upload, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -337,7 +337,11 @@ function Templates() {
   const { can } = useAuth();
   const list = useQuery({ queryKey: ['catalog', 'invoice-templates', 'all'], queryFn: () => api.get<InvoiceTemplate[]>('/settings/invoice-templates', { all: 'true' }) });
   const services = useQuery({ queryKey: ['catalog', 'services'], queryFn: () => api.get<Service[]>('/settings/services') });
-  const [edit, setEdit] = useState<{ id?: string; name: string; description: string; isDefault: boolean; isActive: boolean; items: { serviceId: string; quantity: number; isMandatory: boolean }[] } | null>(null);
+  const [edit, setEdit] = useState<{ id?: string; name: string; description: string; isDefault: boolean; isActive: boolean; allowedRoleKeys: string[]; allowedUserIds: string[]; items: { serviceId: string; quantity: number; isMandatory: boolean }[] } | null>(null);
+  const roles = useRoles();
+  const users = useQuery({ queryKey: ['users', 'lookup', 'all'], queryFn: () => api.get<{ id: string; fullName: string }[]>('/users/lookup'), staleTime: 5 * 60_000 });
+  const roleName = (k: string) => roles.data?.find((r) => r.key === k)?.name ?? k;
+  const userName = (id: string) => users.data?.find((u) => u.id === id)?.fullName ?? '—';
   const save = useApiMutation(() => (edit!.id ? api.put(`/settings/invoice-templates/${edit!.id}`, edit) : api.post('/settings/invoice-templates', edit)), { invalidate: [['catalog']], onSuccess: () => setEdit(null) });
   const confirm = useConfirm();
   const remove = useApiMutation((id: string) => api.del<{ deleted: boolean }>(`/settings/invoice-templates/${id}`), {
@@ -348,7 +352,7 @@ function Templates() {
   return (
     <div className="space-y-4">
       <p className="rounded-2xl bg-primary-50 px-4 py-3 text-sm text-primary-800">{t('settings.templates.hint')}</p>
-      {editable && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setEdit({ name: '', description: '', isDefault: false, isActive: true, items: [] })}>{t('settings.templates.new')}</Button>}
+      {editable && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setEdit({ name: '', description: '', isDefault: false, isActive: true, allowedRoleKeys: [], allowedUserIds: [], items: [] })}>{t('settings.templates.new')}</Button>}
       <div className="grid gap-4 lg:grid-cols-2">
         {list.data?.map((tpl) => (
           <Card key={tpl.id} className={tpl.isActive ? '' : 'opacity-50'}>
@@ -357,11 +361,12 @@ function Templates() {
               subtitle={tpl.description}
               actions={editable && (
                 <>
-                  <Button size="sm" variant="outline" onClick={() => setEdit({ id: tpl.id, name: tpl.name, description: tpl.description ?? '', isDefault: tpl.isDefault, isActive: tpl.isActive, items: tpl.items.map((i) => ({ serviceId: i.serviceId, quantity: num(i.quantity), isMandatory: i.isMandatory })) })}>{t('common.edit')}</Button>
+                  <Button size="sm" variant="outline" onClick={() => setEdit({ id: tpl.id, name: tpl.name, description: tpl.description ?? '', isDefault: tpl.isDefault, isActive: tpl.isActive, allowedRoleKeys: tpl.allowedRoleKeys ?? [], allowedUserIds: tpl.allowedUserIds ?? [], items: tpl.items.map((i) => ({ serviceId: i.serviceId, quantity: num(i.quantity), isMandatory: i.isMandatory })) })}>{t('common.edit')}</Button>
                   {!tpl.isDefault && <IconButton size="sm" label={t('common.delete')} onClick={async () => (await confirm({ message: t('settings.deleteConfirm', { name: tpl.name }), danger: true, confirmLabel: t('common.delete') })) && remove.mutate(tpl.id)}><Trash2 className="h-4 w-4 text-danger-600" /></IconButton>}
                 </>
               )}
             />
+            <p className="mb-2 text-xs text-ink-muted">{t('settings.templates.allowed')}: <b className="text-ink">{tpl.allowedRoleKeys?.length || tpl.allowedUserIds?.length ? [...tpl.allowedRoleKeys.map(roleName), ...tpl.allowedUserIds.map(userName)].join('، ') : t('settings.templates.everyone')}</b></p>
             {tpl.items.length ? (
               <ul className="space-y-1 text-sm">{tpl.items.map((i) => <li key={i.id} className="flex justify-between"><span>{i.service.name} × {num(i.quantity)} {i.isMandatory && <Badge tone="primary" dot={false}>{t('settings.templates.mandatory')}</Badge>}</span><span className="tabular-nums">{money(i.service.price)}</span></li>)}</ul>
             ) : <p className="text-sm text-ink-muted">—</p>}
@@ -376,6 +381,28 @@ function Templates() {
             <div className="flex gap-6">
               <Checkbox label={t('settings.templates.isDefault')} checked={edit.isDefault} onChange={(e) => setEdit({ ...edit, isDefault: e.target.checked })} />
               <Checkbox label={t('common.active')} checked={edit.isActive} onChange={(e) => setEdit({ ...edit, isActive: e.target.checked })} />
+            </div>
+            <div className="rounded-xl border border-line p-3">
+              <p className="text-sm font-bold">{t('settings.templates.allowed')}</p>
+              <p className="mb-2 text-xs text-ink-muted">{t('settings.templates.allowedHint')}</p>
+              <p className="mb-1 text-xs font-semibold">{t('settings.templates.roles')}</p>
+              <div className="mb-3 flex flex-wrap gap-x-5 gap-y-1">
+                {roles.data?.filter((r) => r.key !== 'admin').map((r) => (
+                  <Checkbox key={r.id} label={r.name} checked={edit.allowedRoleKeys.includes(r.key)} onChange={(e) => setEdit({ ...edit, allowedRoleKeys: e.target.checked ? [...edit.allowedRoleKeys, r.key] : edit.allowedRoleKeys.filter((k) => k !== r.key) })} />
+                ))}
+              </div>
+              <p className="mb-1 text-xs font-semibold">{t('settings.templates.users')}</p>
+              <div className="mb-2 flex flex-wrap gap-2">
+                {edit.allowedUserIds.map((uid) => (
+                  <span key={uid} className="inline-flex items-center gap-1 rounded-full bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-800">
+                    {userName(uid)}
+                    <button type="button" aria-label={t('common.remove')} onClick={() => setEdit({ ...edit, allowedUserIds: edit.allowedUserIds.filter((x) => x !== uid) })}><X className="h-3 w-3" /></button>
+                  </span>
+                ))}
+              </div>
+              <Select value="" onChange={(e) => e.target.value && setEdit({ ...edit, allowedUserIds: [...edit.allowedUserIds, e.target.value] })} placeholder={t('settings.templates.addUser')}>
+                {users.data?.filter((u) => !edit.allowedUserIds.includes(u.id)).map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
+              </Select>
             </div>
             <p className="text-sm font-bold">{t('settings.templates.items')}</p>
             {edit.items.map((it, i) => (

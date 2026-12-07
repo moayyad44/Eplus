@@ -17,5 +17,5 @@ export interface Invoice {
   patientInsurance: { id: string; memberId: string; cardNumber: string | null; policyNumber: string | null; priority: string; endDate: string | null; status: string } | null;
   claim: { id: string; claimNumber: string; status: string; insuranceAmount: number; approvedAmount: number; rejectedAmount: number; paidAmount: number; transferredAmount: number; writtenOffAmount: number; outstandingAmount: number } | null;
 }
-export interface InvoiceTemplate { id: string; name: string; description: string | null; isDefault: boolean; isActive: boolean; items: { id: string; serviceId: string; quantity: number; isMandatory: boolean; service: Service }[] }
+export interface InvoiceTemplate { id: string; name: string; description: string | null; isDefault: boolean; isActive: boolean; allowedRoleKeys: string[]; allowedUserIds: string[]; items: { id: string; serviceId: string; quantity: number; isMandatory: boolean; service: Service }[] }
 export type { PaymentMethod };

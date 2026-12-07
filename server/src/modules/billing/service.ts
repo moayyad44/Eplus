@@ -47,6 +47,12 @@ export interface InvoiceInput {
  * prices come from the catalog unless the service allows editing or the user holds invoices.price_override;
  * mandatory items of the chosen invoice template are enforced.
  */
+/** Who may invoice with a template: everyone when it names no role or user; the admin role always. */
+export function templateAllowed(ctx: Ctx, t: { allowedRoleKeys: string[]; allowedUserIds: string[] }) {
+  if (!t.allowedRoleKeys.length && !t.allowedUserIds.length) return true;
+  return ctx.roleKey === 'admin' || t.allowedRoleKeys.includes(ctx.roleKey) || t.allowedUserIds.includes(ctx.userId);
+}
+
 export async function buildInvoice(tx: Tx, ctx: Ctx, input: InvoiceInput) {
   const patient = await tx.patient.findFirst({ where: { id: input.patientId, deletedAt: null } });
   if (!patient) throw notFound('المريض غير موجود');
@@ -69,10 +75,16 @@ export async function buildInvoice(tx: Tx, ctx: Ctx, input: InvoiceInput) {
     membership = await usableMembership(tx, patient.id, membershipId);
   }
 
-  const template = input.templateId
+  let template = input.templateId
     ? await tx.invoiceTemplate.findFirst({ where: { id: input.templateId, isActive: true }, include: { items: true } })
     : await tx.invoiceTemplate.findFirst({ where: { isDefault: true, isActive: true }, include: { items: true } });
   if (input.templateId && !template) throw badRequest('نموذج الفاتورة غير متاح');
+  if (template && !templateAllowed(ctx, template)) {
+    // A draft keeps the template it was saved with; otherwise only the templates allowed to this user.
+    const kept = input.excludeInvoiceId && (await tx.invoice.findUnique({ where: { id: input.excludeInvoiceId }, select: { templateId: true } }))?.templateId === template.id;
+    if (input.templateId && !kept) throw forbidden(`غير مسموح لك باستخدام نموذج «${template.name}»`);
+    if (!input.templateId) template = null; // the default one is not for this user: no template
+  }
 
   const lines = [...input.items];
   const mandatory = template?.items.filter((i) => i.isMandatory) ?? [];

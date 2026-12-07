@@ -11,6 +11,7 @@ import { can } from '../../auth/context';
 import { requireAnyPerm, requirePerm, requireStaff } from '../../middleware/auth';
 import { getAllSettings, getSetting, settingSchemas, type SettingKey } from '../../lib/settings';
 import { catalogRouter } from './catalog';
+import { templateAllowed } from '../billing/service';
 import { sniffMatches, storage } from '../../lib/storage';
 
 export const settingsRouter = Router();
@@ -181,6 +182,8 @@ const templateBody = z.object({
   description: nullableStr(300),
   isDefault: z.boolean().default(false),
   isActive: z.boolean().default(true),
+  allowedRoleKeys: z.array(z.string().min(1).max(60)).max(100).default([]),
+  allowedUserIds: z.array(z.string().uuid()).max(500).default([]),
   items: z.array(z.object({ serviceId: z.string().uuid(), quantity: z.coerce.number().positive().max(1000).default(1), isMandatory: z.boolean().default(true) })).max(50),
 });
 
@@ -188,14 +191,14 @@ settingsRouter.get(
   '/invoice-templates',
   requireStaff,
   ah(async (req, res) => {
+    // ?all=true (settings screen): every template. Otherwise the active ones this user may invoice with.
     const all = req.query.all === 'true';
-    res.json(
-      await prisma.invoiceTemplate.findMany({
-        where: all ? {} : { isActive: true },
-        include: { items: { include: { service: true } } },
-        orderBy: [{ isDefault: 'desc' }, { name: 'asc' }],
-      }),
-    );
+    const rows = await prisma.invoiceTemplate.findMany({
+      where: all ? {} : { isActive: true },
+      include: { items: { include: { service: true } } },
+      orderBy: [{ isDefault: 'desc' }, { name: 'asc' }],
+    });
+    res.json(all ? rows : rows.filter((t) => templateAllowed(req.ctx, t)));
   }),
 );
 
@@ -205,7 +208,8 @@ async function saveTemplate(id: string | null, body: z.infer<typeof templateBody
     if (body.isDefault) await tx.invoiceTemplate.updateMany({ where: { isDefault: true, ...(id ? { id: { not: id } } : {}) }, data: { isDefault: false } });
     const before = id ? await tx.invoiceTemplate.findUnique({ where: { id }, include: { items: true } }) : null;
     if (id && !before) throw notFound();
-    const data = { name: body.name, description: body.description, isDefault: body.isDefault, isActive: body.isActive };
+    if (body.allowedRoleKeys.length && await tx.role.count({ where: { key: { in: body.allowedRoleKeys } } }) !== new Set(body.allowedRoleKeys).size) throw badRequest('دور غير موجود');
+    const data = { name: body.name, description: body.description, isDefault: body.isDefault, isActive: body.isActive, allowedRoleKeys: [...new Set(body.allowedRoleKeys)], allowedUserIds: [...new Set(body.allowedUserIds)] };
     const t = id ? await tx.invoiceTemplate.update({ where: { id }, data }) : await tx.invoiceTemplate.create({ data });
     await tx.invoiceTemplateItem.deleteMany({ where: { templateId: t.id } });
     if (body.items.length) await tx.invoiceTemplateItem.createMany({ data: body.items.map((i) => ({ ...i, templateId: t.id })) });
