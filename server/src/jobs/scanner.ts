@@ -10,6 +10,9 @@ import { processExpiry } from '../modules/ecoin/wallet';
 import { evaluatePenalties } from '../modules/ecoin/penalty';
 import { processPending } from '../modules/accounting/link';
 import { expireStaleRequests } from '../modules/shiftx/actions';
+import { runGrowthSync, pruneEventLog } from '../modules/growth/sync';
+import { runFollowUps, syncLeadsWithAppointments } from '../modules/growth/followup';
+import { runScheduledReports } from '../modules/growth/cmo';
 
 /**
  * Periodic scanner that turns data conditions into notifications and keeps time-based states current.
@@ -116,6 +119,12 @@ export async function runScan(now = new Date()) {
     });
   }
 
+  // 7b. AI Growth: lead status follows real appointments, automatic follow-ups, scheduled CMO reports.
+  await syncLeadsWithAppointments().catch((e) => console.error('[growth appointments]', e));
+  await runFollowUps(now).catch((e) => console.error('[growth follow-up]', e));
+  void runScheduledReports(now).catch((e) => console.error('[growth reports]', e));
+  await pruneEventLog().catch((e) => console.error('[growth events]', e));
+
   // 8. Housekeeping: drop sessions expired more than 30 days ago
   await prisma.session.deleteMany({ where: { expiresAt: { lt: addDays(now, -30) } } });
 }
@@ -126,5 +135,7 @@ export function startJobs() {
   const scan = setInterval(tick, 10 * 60_000);
   // National e-invoicing: send what is pending and retry unknown outcomes (same ID+UUID) every minute.
   const einv = setInterval(() => processQueue().catch((e) => console.error('[einvoice]', (e as Error)?.message)), 60_000);
-  return { scan, einv };
+  // AI Growth: exchange with the cloud engine (outbound only) every 15 seconds; idle until it is connected.
+  const growth = setInterval(() => runGrowthSync().catch((e) => console.error('[growth sync]', (e as Error)?.message)), 15_000);
+  return { scan, einv, growth };
 }

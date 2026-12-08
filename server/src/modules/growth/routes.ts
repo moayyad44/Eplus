@@ -12,6 +12,9 @@ import { notifyPermission, usersWithPermission } from '../../lib/notify';
 import { requireAnyPerm, requirePerm } from '../../middleware/auth';
 import { growthConfigSchema, loadGrowthConfig, saveGrowthConfig } from './config';
 import { agentKnowledge } from './knowledge';
+import { askQuestion } from './questions';
+import { growthAgentsRouter } from './routes-agents';
+import { loadSyncState } from './sync';
 import { LEAD_STATUSES, cleanPhone, findLeadByPhone, recordContact, resolveLead, statusSideEffects } from './leads';
 
 /** EmergencyPlus AI Growth API. Every route needs `growth.access` plus its own permission. */
@@ -58,6 +61,8 @@ growthRouter.get(
       prisma.growthService.findMany({ select: { id: true, name: true } }),
       loadGrowthConfig(),
     ]);
+    const sync = await loadSyncState();
+    const connected = Boolean(sync.lastOkAt && Date.now() - new Date(sync.lastOkAt).getTime() < 5 * 60_000);
     // Of the leads that first came in this period: how far each one got.
     const reached = await prisma.growthLead.groupBy({
       by: ['source'], where: inRange, _count: { confirmedAt: true, visitedAt: true },
@@ -74,7 +79,7 @@ growthRouter.get(
         return { source: b.source, leads: b._count, confirmed: r?._count.confirmedAt ?? 0, visited: r?._count.visitedAt ?? 0 };
       }).sort((a, b) => b.leads - a.leads),
       byService: byService.map((b) => ({ id: b.growthServiceId, name: b.growthServiceId ? svcName[b.growthServiceId] ?? '—' : null, leads: b._count })).sort((a, b) => b.leads - a.leads),
-      agents: { voice: cfg.agents.voice.enabled, social: cfg.agents.social.enabled, cmo: cfg.agents.cmo.enabled, connected: false },
+      agents: { voice: cfg.agents.voice.enabled, social: cfg.agents.social.enabled, cmo: cfg.agents.cmo.enabled, connected, lastSyncAt: sync.lastOkAt, syncError: sync.lastError },
     });
   }),
 );
@@ -181,6 +186,8 @@ growthRouter.get(
         identities: { orderBy: { createdAt: 'asc' } },
         activities: { orderBy: { createdAt: 'desc' }, take: 200 },
         questions: { orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, question: true, status: true, createdAt: true } },
+        conversations: { orderBy: { lastMessageAt: 'desc' }, select: { id: true, channel: true, mode: true, lastMessageAt: true, preview: true, needsAttention: true } },
+        calls: { orderBy: { startedAt: 'desc' }, take: 20, select: { id: true, startedAt: true, durationSec: true, summary: true, successful: true } },
       },
     });
     // Same phone in the patient files (so the lead is linked, never duplicated as a new patient).
@@ -596,15 +603,7 @@ growthRouter.post(
   ah(async (req, res) => {
     const data = parse(z.object({ question: z.string().trim().min(3).max(1000), context: nullableStr(1000), channel: z.enum(CHANNELS).nullable().optional(), leadId: z.string().uuid().nullable().optional(), growthServiceId: z.string().uuid().nullable().optional() }), req.body);
     if (data.leadId) await visibleLead(req, data.leadId);
-    const row = await prisma.$transaction(async (tx) => {
-      // The same open question again counts once more instead of adding a duplicate.
-      const same = await tx.growthQuestion.findFirst({ where: { status: 'OPEN', question: { equals: data.question, mode: 'insensitive' } } });
-      const r = same
-        ? await tx.growthQuestion.update({ where: { id: same.id }, data: { askedCount: { increment: 1 } } })
-        : await tx.growthQuestion.create({ data: { ...data, channel: (data.channel ?? null) as GrowthChannel | null } });
-      if (!same) await notifyPermission('growth.knowledge.approve', { type: 'SYSTEM', title: 'سؤال يحتاج إجابة معتمدة', body: data.question.slice(0, 200), link: '/growth/questions', dedupeKey: `growth-q:${r.id}` }, tx);
-      return r;
-    });
+    const row = await prisma.$transaction((tx) => askQuestion(tx, { ...data, channel: (data.channel ?? null) as GrowthChannel | null }));
     res.status(201).json(row);
   }),
 );
@@ -673,3 +672,5 @@ function deepMerge(a: unknown, b: unknown): unknown {
   return out;
 }
 
+// Stage 2+: engine connection, inbox, voice, CMO, availability (same growth.access gate).
+growthRouter.use(growthAgentsRouter);
