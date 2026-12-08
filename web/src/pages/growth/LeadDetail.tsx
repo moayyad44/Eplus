@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Ban, Edit, GitMerge, Link2, MessageSquarePlus, PhoneCall, RefreshCcw, UserCheck } from 'lucide-react';
+import { ArrowRight, Ban, Bot, CalendarPlus, Edit, Phone, GitMerge, Link2, MessageSquarePlus, PhoneCall, RefreshCcw, UserCheck } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApiMutation, useDebounced } from '@/lib/hooks';
@@ -10,6 +10,7 @@ import { fmtDateTime, money } from '@/lib/format';
 import { CHANNELS, LEAD_STATUSES, fromInput, statusTone, useGrowthStaff, type Lead, type LeadDetail as Detail, type LeadStatus } from '@/lib/growth';
 import { Badge, Button, Card, CardHeader, Dialog, ErrorState, Field, Input, PageHeader, PageLoader, Select, Textarea, useConfirm } from '@/components/ui';
 import { LeadForm } from './Leads';
+import { BookDialog } from './BookDialog';
 
 export default function LeadDetail() {
   const { id } = useParams();
@@ -23,6 +24,7 @@ export default function LeadDetail() {
   const [statusOpen, setStatusOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState<null | 'note' | 'contact'>(null);
   const [mergeOpen, setMergeOpen] = useState(false);
+  const [booking, setBooking] = useState(false);
   const inv = [['growth', 'lead', id], ['growth-leads'], ['growth', 'overview']];
   const assign = useApiMutation((userId: string | null) => api.post(`/growth/leads/${id}/assign`, { userId }), { invalidate: inv });
   const link = useApiMutation((patientId: string | null) => api.post(`/growth/leads/${id}/link-patient`, { patientId }), { invalidate: inv });
@@ -46,6 +48,7 @@ export default function LeadDetail() {
           <>
             <Button variant="outline" icon={<Edit className="h-4 w-4" />} onClick={() => setEditing(true)}>{t('common.edit')}</Button>
             <Button variant="outline" icon={<PhoneCall className="h-4 w-4" />} onClick={() => setNoteOpen('contact')}>{t('growth.lead.logContact')}</Button>
+            {!['APPOINTMENT_CONFIRMED', 'VISITED'].includes(l.status) && <Button variant="outline" icon={<CalendarPlus className="h-4 w-4" />} onClick={() => setBooking(true)}>{t('growth.book.title')}</Button>}
             <Button icon={<RefreshCcw className="h-4 w-4" />} onClick={() => setStatusOpen(true)}>{t('growth.lead.changeStatus')}</Button>
           </>
         )}
@@ -124,6 +127,28 @@ export default function LeadDetail() {
             )}
           </Card>
 
+          {(l.conversations.length > 0 || l.calls.length > 0) && (
+            <Card>
+              <CardHeader title={t('growth.lead.conversations')} />
+              <ul className="space-y-2 text-sm">
+                {l.conversations.map((c) => (
+                  <li key={c.id}>
+                    <Link to={`/growth/inbox?c=${c.id}`} className="block rounded-lg border border-line p-2 hover:bg-surface-subtle">
+                      <span className="flex items-center gap-2"><Badge>{t(`growth.channel.${c.channel}`)}</Badge><Badge tone={c.mode === 'HUMAN' ? 'warning' : 'primary'}>{c.mode === 'AGENT' && <Bot className="h-3 w-3" />}{t(`growth.inbox.mode.${c.mode}`)}</Badge>{c.needsAttention && <Badge tone="danger">{t('growth.inbox.needsAttention')}</Badge>}<span className="ms-auto text-xs text-ink-muted">{fmtDateTime(c.lastMessageAt)}</span></span>
+                      {c.preview && <span className="mt-1 block truncate text-xs text-ink-soft">{c.preview}</span>}
+                    </Link>
+                  </li>
+                ))}
+                {l.calls.map((c) => (
+                  <li key={c.id} className="rounded-lg border border-line p-2">
+                    <span className="flex items-center gap-2 text-xs text-ink-muted"><Phone className="h-3.5 w-3.5" />{fmtDateTime(c.startedAt)} · {Math.round(c.durationSec / 6) / 10} {t('growth.voice.minutes')}</span>
+                    {c.summary && <span className="mt-1 block text-xs">{c.summary}</span>}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
           {l.identities.length > 0 && (
             <Card>
               <CardHeader title={t('growth.lead.identities')} />
@@ -162,6 +187,7 @@ export default function LeadDetail() {
       {editing && <LeadForm lead={l as Lead} onClose={() => setEditing(false)} />}
       {statusOpen && <StatusDialog lead={l} onClose={() => setStatusOpen(false)} />}
       {noteOpen && <NoteDialog leadId={l.id} contact={noteOpen === 'contact'} defaultChannel={l.source} onClose={() => setNoteOpen(null)} />}
+      {booking && <BookDialog lead={l} onClose={() => setBooking(false)} />}
       {mergeOpen && <MergeDialog lead={l} onClose={() => setMergeOpen(false)} onMerged={(into) => nav(`/growth/leads/${into}`)} />}
     </div>
   );

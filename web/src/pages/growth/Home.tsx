@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { fmtDateTime } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { BellRing, CalendarCheck, HelpCircle, Phone, MessageCircle, BarChart3, UserPlus, Users, Headset } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -14,7 +15,7 @@ interface Overview {
   byStatus: Record<LeadStatus, number>;
   bySource: { source: Channel; leads: number; confirmed: number; visited: number }[];
   byService: { id: string | null; name: string | null; leads: number }[];
-  agents: { voice: boolean; social: boolean; cmo: boolean; connected: boolean };
+  agents: { voice: boolean; social: boolean; cmo: boolean; connected: boolean; lastSyncAt: string | null; syncError: string | null };
 }
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—');
@@ -82,7 +83,9 @@ export default function GrowthHome() {
               </li>
             ))}
           </ul>
-          {!d.agents.connected && <p className="mt-4 rounded-xl bg-warning-50 p-3 text-xs text-warning-700">{t('growth.home.notConnected')}</p>}
+          {d.agents.connected
+            ? <p className="mt-4 rounded-xl bg-success-50 p-3 text-xs text-success-700">{t('growth.home.connected')} · {fmtDateTime(d.agents.lastSyncAt)}</p>
+            : <p className="mt-4 rounded-xl bg-warning-50 p-3 text-xs text-warning-700">{d.agents.lastSyncAt ? t('growth.home.syncDown', { at: fmtDateTime(d.agents.lastSyncAt) }) : t('growth.home.notConnected')}{d.agents.syncError ? ` — ${d.agents.syncError}` : ''}</p>}
         </Card>
 
         <Card>

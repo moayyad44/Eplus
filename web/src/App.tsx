@@ -69,6 +69,12 @@ const GrowthKnowledge = p(() => import('./pages/growth/Knowledge'));
 const GrowthServices = p(() => import('./pages/growth/Services'));
 const GrowthQuestions = p(() => import('./pages/growth/Questions'));
 const GrowthAgents = p(() => import('./pages/growth/Agents'));
+const GrowthInbox = p(() => import('./pages/growth/Inbox'));
+const GrowthConnections = p(() => import('./pages/growth/Connections'));
+const GrowthTest = p(() => import('./pages/growth/TestChat'));
+const GrowthVoice = p(() => import('./pages/growth/Voice'));
+const GrowthCmo = p(() => import('./pages/growth/Cmo'));
+const GrowthSpend = p(() => import('./pages/growth/Spend'));
 const AccDashboard = p(() => import('./pages/accounting/Dashboard'));
 const AccAccounts = p(() => import('./pages/accounting/Accounts'));
 const AccJournal = p(() => import('./pages/accounting/Journal'));
@@ -174,6 +180,12 @@ export default function App() {
         <Route path="services" element={<Guard any={['growth.access']}><GrowthServices /></Guard>} />
         <Route path="questions" element={<Guard any={['growth.knowledge.edit', 'growth.knowledge.approve']}><GrowthQuestions /></Guard>} />
         <Route path="agents" element={<Guard any={['growth.agents.manage', 'growth.reports.view']}><GrowthAgents /></Guard>} />
+        <Route path="inbox" element={<Guard any={['growth.leads.view']}><GrowthInbox /></Guard>} />
+        <Route path="connections" element={<Guard any={['growth.agents.manage']}><GrowthConnections /></Guard>} />
+        <Route path="test" element={<Guard any={['growth.agents.manage', 'growth.knowledge.approve']}><GrowthTest /></Guard>} />
+        <Route path="voice" element={<Guard any={['growth.leads.view']}><GrowthVoice /></Guard>} />
+        <Route path="cmo" element={<Guard any={['growth.reports.view']}><GrowthCmo /></Guard>} />
+        <Route path="spend" element={<Guard any={['growth.reports.view', 'growth.agents.manage']}><GrowthSpend /></Guard>} />
       </Route>
       <Route element={<AppLayout />}>
         <Route index element={<Home />} />

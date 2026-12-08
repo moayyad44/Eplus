@@ -239,7 +239,12 @@ let running = false;
  * everything new. Runs every 15 seconds; does nothing until the engine is connected.
  */
 export async function runGrowthSync(opts: { forcePush?: boolean } = {}) {
-  if (running) return { skipped: true };
+  if (running) {
+    // A manual «sync now» (or a settings save) waits for the background round instead of being silently skipped.
+    if (!opts.forcePush) return { skipped: true };
+    for (let i = 0; i < 150 && running; i++) await new Promise((r) => setTimeout(r, 200));
+    if (running) return { skipped: true };
+  }
   running = true;
   const state = await loadSyncState();
   try {

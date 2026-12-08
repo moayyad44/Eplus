@@ -188,6 +188,13 @@ describe('inbox', () => {
     expect(back.body.mode).toBe('AGENT');
   });
 
+  it('a manager who sees all leads sees every conversation and call', async () => {
+    const list = await admin.get('/api/growth/inbox');
+    expect(list.body.items.map((c: Any) => c.engineId)).toEqual(expect.arrayContaining(['eng-c1', 'eng-c2']));
+    expect((await admin.get(`/api/growth/inbox/${list.body.items[0].id}`)).status).toBe(200);
+    expect((await admin.get('/api/growth/calls')).body).toHaveLength(1);
+  });
+
   it("Meta's 24h rule is reported clearly", async () => {
     engine.closedWindow.add('eng-c2');
     const c2 = await prisma.growthConversation.findUniqueOrThrow({ where: { engineId: 'eng-c2' } });

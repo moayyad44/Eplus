@@ -31,6 +31,10 @@ const engineErr = (e: unknown): never => {
 const leadVisible = (req: Request): Prisma.GrowthLeadWhereInput =>
   req.ctx.perms.has('growth.leads.view_all') ? {} : { OR: [{ assignedToId: req.ctx.userId }, { assignedToId: null }] };
 
+/** Rows linked to a lead (conversations, calls) the user may see. Empty for «see all» (an empty relation filter matches nothing). */
+const linkedVisible = (req: Request) =>
+  req.ctx.perms.has('growth.leads.view_all') ? {} : { OR: [{ leadId: null }, { lead: leadVisible(req) }] };
+
 // ───────────── Connections (keys entered here, stored encrypted, never shown again) ─────────────
 
 const webhookUrls = (engineUrl: string) => {
@@ -125,7 +129,7 @@ growthAgentsRouter.get(
       ...(q.filter === 'human' && { mode: 'HUMAN' }),
       ...(q.filter === 'unread' && { unread: { gt: 0 } }),
       ...(q.q && { OR: [{ displayName: { contains: q.q, mode: 'insensitive' } }, { externalId: { contains: q.q } }, { lead: { fullName: { contains: q.q, mode: 'insensitive' } } }, { lead: { phone: { contains: q.q } } }] }),
-      AND: [{ OR: [{ leadId: null }, { lead: leadVisible(req) }] }],
+      AND: [linkedVisible(req)],
     };
     const [items, counts] = await Promise.all([
       prisma.growthConversation.findMany({
@@ -139,7 +143,7 @@ growthAgentsRouter.get(
 );
 
 async function visibleConversation(req: Request, id: string) {
-  const c = await prisma.growthConversation.findFirst({ where: { id, OR: [{ leadId: null }, { lead: leadVisible(req) }] } });
+  const c = await prisma.growthConversation.findFirst({ where: { id, ...linkedVisible(req) } });
   if (!c) throw notFound('المحادثة غير موجودة أو ليست ضمن صلاحياتك');
   return c;
 }
@@ -246,7 +250,7 @@ growthAgentsRouter.get(
     const q = parse(z.object({ from: z.string().optional(), to: z.string().optional() }), req.query);
     const { from, to } = rangeFromQuery(q.from, q.to);
     res.json(await prisma.growthCall.findMany({
-      where: { startedAt: { gte: from, lte: to }, OR: [{ leadId: null }, { lead: leadVisible(req) }] }, orderBy: { startedAt: 'desc' }, take: 300,
+      where: { startedAt: { gte: from, lte: to }, ...linkedVisible(req) }, orderBy: { startedAt: 'desc' }, take: 300,
       include: { lead: { select: { id: true, fullName: true, phone: true, status: true } } },
     }));
   }),

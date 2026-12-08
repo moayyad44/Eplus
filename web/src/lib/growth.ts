@@ -28,6 +28,8 @@ export interface LeadDetail extends Lead {
   questions: { id: string; question: string; status: string; createdAt: string }[];
   patientMatches: { id: string; fileNumber: string; fullName: string; phone: string }[];
   results: { visits: number; invoices: number; revenue: number; lastVisitAt: string | null } | null;
+  conversations: { id: string; channel: Channel; mode: 'AGENT' | 'HUMAN'; lastMessageAt: string; preview: string | null; needsAttention: boolean }[];
+  calls: { id: string; startedAt: string; durationSec: number; summary: string | null; successful: string | null }[];
 }
 export interface GrowthService {
   id: string; name: string; description: string | null; audience: string | null; valueProposition: string | null; approach: string | null; isActive: boolean; sortOrder: number;
@@ -50,3 +52,17 @@ export const toInput = (v: string | null | undefined) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 export const fromInput = (v: string) => (v ? new Date(v).toISOString() : null);
+
+export type ConvMode = 'AGENT' | 'HUMAN';
+export interface Conversation {
+  id: string; engineId: string; leadId: string | null; channel: Channel; externalId: string; displayName: string | null; mode: ConvMode;
+  lastInboundAt: string | null; lastMessageAt: string; preview: string | null; unread: number; needsAttention: boolean; urgent: boolean; attentionReason: string | null;
+  windowOpen: boolean; lead: { id: string; fullName: string | null; phone: string | null; status: LeadStatus; assignedTo?: { fullName: string } | null } | null;
+}
+export interface ConvMessage { id: string; direction: 'IN' | 'OUT'; author: 'CUSTOMER' | 'AGENT' | 'STAFF' | 'SYSTEM'; type: string; body: string | null; meta: Record<string, unknown> | null; status: string | null; at: string }
+export interface ConversationDetail extends Conversation { messages: ConvMessage[]; template: { name: string; language: string } }
+export interface Call { id: string; startedAt: string; durationSec: number; summary: string | null; successful: string | null; caller?: string | null; transcript?: { role: string; text: string }[] | null; costUsd?: string; lead?: { id: string; fullName: string | null; phone: string | null; status: LeadStatus } | null }
+
+export const useDoctors = () => useQuery({ queryKey: ['growth', 'doctors'], queryFn: () => api.get<{ id: string; fullName: string }[]>('/growth/doctors'), staleTime: 60_000 });
+export const usd = (v: unknown) => `$${Number(v ?? 0).toFixed(Number(v ?? 0) < 1 ? 4 : 2)}`;
+export const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;

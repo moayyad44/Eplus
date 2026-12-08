@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { CalendarClock, Plus, Trash2 } from 'lucide-react';
+import { AvailabilityDialog } from './Availability';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApiMutation, useDebounced } from '@/lib/hooks';
@@ -14,6 +15,7 @@ export default function Services() {
   const { can } = useAuth();
   const list = useGrowthServices();
   const [edit, setEdit] = useState<Partial<GrowthService> | null>(null);
+  const [hours, setHours] = useState<GrowthService | null>(null);
   const canEdit = can('growth.knowledge.approve');
   return (
     <div>
@@ -41,11 +43,13 @@ export default function Services() {
                   ))}
                 </ul>
               </button>
+              <Button size="sm" variant="outline" className="mt-3" icon={<CalendarClock className="h-4 w-4" />} onClick={() => setHours(s)}>{t('growth.hours.button')}</Button>
             </Card>
           ))}
         </div>
       )}
       {edit && <ServiceForm value={edit} onClose={() => setEdit(null)} />}
+      {hours && <AvailabilityDialog service={hours} canEdit={canEdit} onClose={() => setHours(null)} />}
     </div>
   );
 }

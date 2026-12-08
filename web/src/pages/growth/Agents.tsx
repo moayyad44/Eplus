@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -8,9 +9,9 @@ import { Button, Card, CardHeader, ErrorState, Field, Input, PageHeader, PageLoa
 
 interface AgentCfg { enabled: boolean; model: string; dailyCapUsd: number }
 interface Config {
-  agents: { voice: AgentCfg & { mode: 'AFTER_HOURS' | 'NO_ANSWER' | 'ALWAYS' }; social: AgentCfg & { whatsapp: boolean; messenger: boolean; instagram: boolean }; cmo: AgentCfg };
-  disclosure: string; handoffMessage: string; unknownAnswerMessage: string; emergencyMessage: string; emergencyKeywords: string[];
-  followUp: { enabled: boolean; delaysHours: number[]; maxAttempts: number; quietStart: string; quietEnd: string; requireConsent: boolean };
+  agents: { voice: AgentCfg & { mode: 'AFTER_HOURS' | 'NO_ANSWER' | 'ALWAYS'; costPerMinUsd: number }; social: AgentCfg & { whatsapp: boolean; messenger: boolean; instagram: boolean }; cmo: AgentCfg & { reportHour: number } };
+  disclosure: string; handoffMessage: string; unknownAnswerMessage: string; emergencyMessage: string; emergencyKeywords: string[]; stopKeywords: string[];
+  followUp: { enabled: boolean; delaysHours: number[]; maxAttempts: number; quietStart: string; quietEnd: string; requireConsent: boolean; messages: string[]; waTemplate: { name: string; language: string } };
   privacy: { cloudRetentionDays: number };
 }
 
@@ -21,16 +22,21 @@ export default function Agents() {
   const [c, setC] = useState<Config | null>(null);
   const [keywords, setKeywords] = useState('');
   const [delays, setDelays] = useState('');
+  const [stops, setStops] = useState('');
+  const [fuMsgs, setFuMsgs] = useState('');
   useEffect(() => {
     if (!q.data) return;
     setC(q.data);
     setKeywords(q.data.emergencyKeywords.join('\n'));
     setDelays(q.data.followUp.delaysHours.join(', '));
+    setStops(q.data.stopKeywords.join('\n'));
+    setFuMsgs(q.data.followUp.messages.join('\n---\n'));
   }, [q.data]);
   const save = useApiMutation(() => api.put<Config>('/growth/config', {
     ...c,
     emergencyKeywords: keywords.split('\n').map((s) => s.trim()).filter(Boolean),
-    followUp: { ...c!.followUp, delaysHours: delays.split(/[,،\s]+/).map(Number).filter((n) => n > 0) },
+    stopKeywords: stops.split('\n').map((s) => s.trim()).filter(Boolean),
+    followUp: { ...c!.followUp, delaysHours: delays.split(/[,،\s]+/).map(Number).filter((n) => n > 0), messages: fuMsgs.split(/\n-{3,}\n/).map((s) => s.trim()).filter(Boolean) },
   }), { invalidate: [['growth', 'config'], ['growth', 'overview']] });
   if (q.isLoading || (!c && !q.error)) return <PageLoader />;
   if (q.error || !c) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
@@ -48,7 +54,7 @@ export default function Agents() {
   return (
     <div>
       <PageHeader title={t('growth.agents.title')} subtitle={t('growth.agents.subtitle')} actions={!ro && <Button loading={save.isPending} onClick={() => save.mutate(undefined)}>{t('common.saveChanges')}</Button>} />
-      <p className="mb-4 rounded-xl bg-warning-50 p-3 text-sm text-warning-700">{t('growth.agents.notConnected')}</p>
+      <p className="mb-4 rounded-xl bg-primary-50 p-3 text-sm text-primary-800">{t('growth.agents.connectHint')} <Link className="font-semibold underline" to="/growth/connections">{t('growth.nav.connections')}</Link></p>
       <div className="grid gap-5 xl:grid-cols-3">
         <Card>
           <CardHeader title={t('growth.home.social')} />
@@ -66,10 +72,12 @@ export default function Agents() {
               {(['NO_ANSWER', 'AFTER_HOURS', 'ALWAYS'] as const).map((m) => <option key={m} value={m}>{t(`growth.agents.modes.${m}`)}</option>)}
             </Select>
           </Field>
+          <Field label={t('growth.agents.costPerMin')} hint={t('growth.agents.costPerMinHint')} className="mt-3"><Input type="number" min={0} max={5} step="0.01" value={c.agents.voice.costPerMinUsd} disabled={ro} onChange={(e) => agent('voice', { costPerMinUsd: Number(e.target.value) })} /></Field>
         </Card>
         <Card>
           <CardHeader title={t('growth.home.cmo')} />
           {common('cmo')}
+          <Field label={t('growth.agents.reportHour')} hint={t('growth.agents.reportHourHint')} className="mt-3"><Input type="number" min={0} max={23} value={c.agents.cmo.reportHour} disabled={ro} onChange={(e) => agent('cmo', { reportHour: Number(e.target.value) })} /></Field>
         </Card>
 
         <Card className="xl:col-span-2">
@@ -84,6 +92,7 @@ export default function Agents() {
         <Card>
           <CardHeader title={t('growth.agents.keywords')} />
           <Field hint={t('growth.agents.keywordsHint')}><Textarea rows={9} value={keywords} disabled={ro} onChange={(e) => setKeywords(e.target.value)} /></Field>
+          <Field label={t('growth.agents.stopWords')} hint={t('growth.agents.stopWordsHint')} className="mt-3"><Textarea rows={4} value={stops} disabled={ro} onChange={(e) => setStops(e.target.value)} /></Field>
         </Card>
 
         <Card className="xl:col-span-2">
@@ -94,6 +103,11 @@ export default function Agents() {
             <Field label={t('growth.agents.maxAttempts')}><Input type="number" min={0} max={5} value={c.followUp.maxAttempts} disabled={ro} onChange={(e) => setC({ ...c, followUp: { ...c.followUp, maxAttempts: Number(e.target.value) } })} /></Field>
             <Field label={`${t('growth.agents.quiet')} — ${t('growth.agents.quietFrom')}`}><Input type="time" value={c.followUp.quietStart} disabled={ro} onChange={(e) => setC({ ...c, followUp: { ...c.followUp, quietStart: e.target.value } })} /></Field>
             <Field label={`${t('growth.agents.quiet')} — ${t('growth.agents.quietTo')}`}><Input type="time" value={c.followUp.quietEnd} disabled={ro} onChange={(e) => setC({ ...c, followUp: { ...c.followUp, quietEnd: e.target.value } })} /></Field>
+          </div>
+          <Field label={t('growth.agents.fuMessages')} hint={t('growth.agents.fuMessagesHint')} className="mt-3"><Textarea rows={5} value={fuMsgs} disabled={ro} onChange={(e) => setFuMsgs(e.target.value)} /></Field>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Field label={t('growth.agents.waTemplate')} hint={t('growth.agents.waTemplateHint')}><Input dir="ltr" value={c.followUp.waTemplate.name} disabled={ro} onChange={(e) => setC({ ...c, followUp: { ...c.followUp, waTemplate: { ...c.followUp.waTemplate, name: e.target.value } } })} /></Field>
+            <Field label={t('growth.inbox.templateLang')}><Input dir="ltr" value={c.followUp.waTemplate.language} disabled={ro} onChange={(e) => setC({ ...c, followUp: { ...c.followUp, waTemplate: { ...c.followUp.waTemplate, language: e.target.value } } })} /></Field>
           </div>
           <Switch className="mt-3" label={t('growth.agents.requireConsent')} checked={c.followUp.requireConsent} disabled={ro} onChange={(v) => setC({ ...c, followUp: { ...c.followUp, requireConsent: v } })} />
         </Card>

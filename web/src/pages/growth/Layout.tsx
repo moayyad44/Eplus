@@ -2,7 +2,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { ArrowRight, BellRing, BookOpenCheck, Bot, HelpCircle, LayoutDashboard, Menu, Stethoscope, Users, X, type LucideIcon } from 'lucide-react';
+import { ArrowRight, BellRing, BookOpenCheck, Bot, BrainCircuit, HelpCircle, Inbox, LayoutDashboard, Menu, MessageSquareText, Phone, PlugZap, Stethoscope, Users, Wallet, X, type LucideIcon } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { EmptyState, PageLoader } from '@/components/ui';
 
@@ -12,6 +12,7 @@ const NAV: { label: string; items: { to: string; label: string; icon: LucideIcon
   {
     label: 'growth.nav.crm',
     items: [
+      { to: '/growth/inbox', label: 'growth.nav.inbox', icon: Inbox, any: ['growth.leads.view'] },
       { to: '/growth/leads', label: 'growth.nav.leads', icon: Users, any: ['growth.leads.view'] },
       { to: '/growth/leads?followDue=true', label: 'growth.nav.followDue', icon: BellRing, any: ['growth.leads.view'] },
     ],
@@ -24,7 +25,22 @@ const NAV: { label: string; items: { to: string; label: string; icon: LucideIcon
       { to: '/growth/questions', label: 'growth.nav.questions', icon: HelpCircle, any: ['growth.knowledge.edit', 'growth.knowledge.approve'] },
     ],
   },
-  { label: 'growth.nav.agents', items: [{ to: '/growth/agents', label: 'growth.nav.agentSettings', icon: Bot, any: ['growth.agents.manage', 'growth.reports.view'] }] },
+  {
+    label: 'growth.nav.marketing',
+    items: [
+      { to: '/growth/cmo', label: 'growth.nav.cmo', icon: BrainCircuit, any: ['growth.reports.view'] },
+      { to: '/growth/spend', label: 'growth.nav.spend', icon: Wallet, any: ['growth.reports.view', 'growth.agents.manage'] },
+    ],
+  },
+  {
+    label: 'growth.nav.agents',
+    items: [
+      { to: '/growth/agents', label: 'growth.nav.agentSettings', icon: Bot, any: ['growth.agents.manage', 'growth.reports.view'] },
+      { to: '/growth/test', label: 'growth.nav.test', icon: MessageSquareText, any: ['growth.agents.manage', 'growth.knowledge.approve'] },
+      { to: '/growth/voice', label: 'growth.nav.voice', icon: Phone, any: ['growth.leads.view'] },
+      { to: '/growth/connections', label: 'growth.nav.connections', icon: PlugZap, any: ['growth.agents.manage'] },
+    ],
+  },
 ];
 
 export default function GrowthLayout() {
