@@ -24,6 +24,7 @@ import { attachmentsRouter } from './modules/attachments/routes';
 import { billingRouter } from './modules/billing/routes';
 import { cashierRouter } from './modules/billing/cashier';
 import { accountingRouter } from './modules/accounting/routes';
+import { growthRouter } from './modules/growth/routes';
 import { expensesRouter } from './modules/expenses/routes';
 import { inventoryRouter } from './modules/inventory/routes';
 import { warehousesRouter } from './modules/inventory/warehouses';
@@ -116,6 +117,7 @@ export function createApp() {
   api.use('/shifts', shiftsRouter);
   api.use('/cashier', cashierRouter);
   api.use('/accounting', accountingRouter);
+  api.use('/growth', growthRouter);
   api.use('/expenses', expensesRouter);
   api.use('/inventory', warehousesRouter);
   api.use('/inventory', inventoryRouter);

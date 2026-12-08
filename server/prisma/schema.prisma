@@ -103,6 +103,7 @@ model User {
   prescriptions      Prescription[]
   labOrders          LabOrder[]      @relation("LabOrderDoctor")
   medicalReports     MedicalReport[]
+  growthLeads        GrowthLead[]    @relation("GrowthLeadAssignee")
 
   @@index([roleId])
   @@index([staffType, isActive])
@@ -229,6 +230,7 @@ model Patient {
   insurances     PatientInsurance[]
   authorizations InsuranceAuthorization[]
   claims         InsuranceClaim[]
+  growthLeads    GrowthLead[]
 
   @@index([phone])
   @@index([altPhone])
@@ -357,6 +359,7 @@ model Service {
   claimItems     InsuranceClaimItem[]
 
   nursingNoteServices NursingNoteService[]
+  growthItems         GrowthServiceItem[]
 
   @@index([category, isActive])
   @@index([inventoryItemId])
@@ -438,11 +441,12 @@ model Appointment {
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 
-  patient   Patient    @relation(fields: [patientId], references: [id])
-  doctor    User       @relation("AppointmentDoctor", fields: [doctorId], references: [id])
-  visitType VisitType? @relation(fields: [visitTypeId], references: [id])
-  branch    Branch?    @relation(fields: [branchId], references: [id])
-  visit     Visit?
+  patient     Patient      @relation(fields: [patientId], references: [id])
+  doctor      User         @relation("AppointmentDoctor", fields: [doctorId], references: [id])
+  visitType   VisitType?   @relation(fields: [visitTypeId], references: [id])
+  branch      Branch?      @relation(fields: [branchId], references: [id])
+  visit       Visit?
+  growthLeads GrowthLead[]
 
   @@index([startAt])
   @@index([doctorId, startAt])
@@ -850,16 +854,16 @@ model Attachment {
 
 /// Invoice model/template ("نموذج فاتورة"). All templates share the same invoice serial.
 model InvoiceTemplate {
-  id          String   @id @default(uuid())
-  name        String
-  description String?
-  isDefault   Boolean  @default(false)
-  isActive    Boolean  @default(true)
+  id              String   @id @default(uuid())
+  name            String
+  description     String?
+  isDefault       Boolean  @default(false)
+  isActive        Boolean  @default(true)
   /// Who may invoice with it: these roles (by key) and these users only (none = nobody). The admin role always may.
   allowedRoleKeys String[] @default([])
   allowedUserIds  String[] @default([])
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   items    InvoiceTemplateItem[]
   invoices Invoice[]
@@ -3160,4 +3164,234 @@ model BankReconciliation {
   createdAt        DateTime       @default(now())
 
   @@map("acc_bank_reconciliations")
+}
+
+// ───────────────────────────── AI Growth (patient acquisition) ─────────────────────────────
+// Own tables only (growth_*). The clinic tables are read, and an appointment is created through the
+// existing appointments logic; nothing here changes how patients, appointments or invoices work.
+
+enum GrowthChannel {
+  PHONE
+  WHATSAPP
+  MESSENGER
+  INSTAGRAM
+  WALK_IN
+  REFERRAL
+  OTHER
+}
+
+enum GrowthLeadStatus {
+  NEW
+  INTERESTED
+  APPOINTMENT_REQUESTED
+  APPOINTMENT_CONFIRMED
+  VISITED
+  NOT_INTERESTED
+  FOLLOW_UP
+  HUMAN_SUPPORT
+}
+
+enum GrowthKnowledgeCategory {
+  CLINIC
+  LOCATION
+  CONTACT
+  HOURS
+  SERVICE
+  FAQ
+  OBJECTION
+  OFFER
+  BOOKING_POLICY
+  INTAKE
+  STAFF
+  MARKETING
+  OTHER
+}
+
+enum GrowthKnowledgeStatus {
+  DRAFT
+  APPROVED
+  ARCHIVED
+}
+
+enum GrowthQuestionStatus {
+  OPEN
+  ANSWERED
+  DISMISSED
+}
+
+/// A service line the agents market (general medicine, physiotherapy, cupping, massage…),
+/// linked to billable catalog items. Prices are never stored here: they are read from the catalog.
+model GrowthService {
+  id               String   @id @default(uuid())
+  name             String   @unique
+  description      String?
+  /// Who it is for, value and approach — the marketing brief agents follow for this line.
+  audience         String?
+  valueProposition String?
+  approach         String?
+  isActive         Boolean  @default(true)
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  items     GrowthServiceItem[]
+  knowledge GrowthKnowledge[]
+  leads     GrowthLead[]
+  questions GrowthQuestion[]
+
+  @@map("growth_services")
+}
+
+model GrowthServiceItem {
+  growthServiceId String
+  serviceId       String
+  /// The price may be told to customers (manager's approval). Otherwise agents say it is given at the clinic.
+  publishPrice    Boolean  @default(false)
+  note            String?
+  createdAt       DateTime @default(now())
+
+  growthService GrowthService @relation(fields: [growthServiceId], references: [id], onDelete: Cascade)
+  service       Service       @relation(fields: [serviceId], references: [id])
+
+  @@id([growthServiceId, serviceId])
+  @@index([serviceId])
+  @@map("growth_service_items")
+}
+
+/// Approved knowledge shared by the three agents. Agents only ever use APPROVED entries.
+model GrowthKnowledge {
+  id              String                  @id @default(uuid())
+  category        GrowthKnowledgeCategory
+  title           String
+  question        String?
+  content         String
+  growthServiceId String?
+  status          GrowthKnowledgeStatus   @default(DRAFT)
+  version         Int                     @default(1)
+  createdById     String?
+  updatedById     String?
+  approvedById    String?
+  approvedAt      DateTime?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  growthService GrowthService?   @relation(fields: [growthServiceId], references: [id])
+  questions     GrowthQuestion[]
+
+  @@index([status, category])
+  @@index([growthServiceId])
+  @@map("growth_knowledge")
+}
+
+/// One person interested in the clinic, whatever channel they came from (one record per person).
+model GrowthLead {
+  id               String           @id @default(uuid())
+  fullName         String?
+  /// Normalised (07XXXXXXXX). The same phone never makes a second lead.
+  phone            String?
+  source           GrowthChannel
+  sourceDetail     String?
+  growthServiceId  String?
+  status           GrowthLeadStatus @default(NEW)
+  /// 1 (low) … 5 (very interested)
+  interest         Int?
+  requestedAt      DateTime?
+  requestNote      String?
+  confirmedAt      DateTime?
+  visitedAt        DateTime?
+  agentNotes       String?
+  notes            String?
+  lostReason       String?
+  assignedToId     String?
+  patientId        String?
+  appointmentId    String?
+  firstContactAt   DateTime         @default(now())
+  lastContactAt    DateTime         @default(now())
+  nextFollowUpAt   DateTime?
+  followUpAttempts Int              @default(0)
+  doNotContact     Boolean          @default(false)
+  doNotContactAt   DateTime?
+  marketingConsent Boolean          @default(false)
+  consentAt        DateTime?
+  /// Set when this record was merged into another one (it then stays only for history).
+  mergedIntoId     String?
+  createdById      String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  growthService GrowthService?       @relation(fields: [growthServiceId], references: [id])
+  assignedTo    User?                @relation("GrowthLeadAssignee", fields: [assignedToId], references: [id])
+  patient       Patient?             @relation(fields: [patientId], references: [id])
+  appointment   Appointment?         @relation(fields: [appointmentId], references: [id])
+  identities    GrowthLeadIdentity[]
+  activities    GrowthLeadActivity[]
+  questions     GrowthQuestion[]
+
+  @@index([phone])
+  @@index([status])
+  @@index([source])
+  @@index([lastContactAt])
+  @@index([assignedToId])
+  @@index([patientId])
+  @@index([mergedIntoId])
+  @@map("growth_leads")
+}
+
+/// A channel identity of a lead (WhatsApp number, Messenger/Instagram user id…). Unique per channel.
+model GrowthLeadIdentity {
+  id          String        @id @default(uuid())
+  leadId      String
+  channel     GrowthChannel
+  externalId  String
+  displayName String?
+  createdAt   DateTime      @default(now())
+
+  lead GrowthLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@unique([channel, externalId])
+  @@index([leadId])
+  @@map("growth_lead_identities")
+}
+
+/// Timeline of a lead: contacts, status changes, notes, merges (by a user or an agent).
+model GrowthLeadActivity {
+  id        String         @id @default(uuid())
+  leadId    String
+  type      String
+  channel   GrowthChannel?
+  body      String?
+  meta      Json?
+  /// User name, or the agent (voice / social / cmo).
+  actor     String?
+  userId    String?
+  createdAt DateTime       @default(now())
+
+  lead GrowthLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
+  @@map("growth_lead_activities")
+}
+
+/// A question an agent could not answer from approved knowledge. The manager's approved answer becomes knowledge.
+model GrowthQuestion {
+  id              String               @id @default(uuid())
+  question        String
+  context         String?
+  channel         GrowthChannel?
+  leadId          String?
+  growthServiceId String?
+  status          GrowthQuestionStatus @default(OPEN)
+  askedCount      Int                  @default(1)
+  knowledgeId     String?
+  resolvedById    String?
+  resolvedAt      DateTime?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  lead          GrowthLead?      @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  growthService GrowthService?   @relation(fields: [growthServiceId], references: [id])
+  knowledge     GrowthKnowledge? @relation(fields: [knowledgeId], references: [id])
+
+  @@index([status, createdAt])
+  @@map("growth_questions")
 }

@@ -20,5 +20,6 @@ import accounting from './accounting';
 import accountingOps from './accountingOps';
 import reportsExtra from './reportsExtra';
 import policy from './policy';
+import growth from './growth';
 
-export default { ...common, ...enums, ...patients, ...queue, ...visit, ...appointments, ...lab, ...billing, ...dashboard, ...inventory, ...staff, ...reports, ...settings, ...system, ...print, ...insurance, ...einvoice, ...ecoin, ...accounting, ...accountingOps, ...reportsExtra, ...policy };
+export default { ...common, ...enums, ...patients, ...queue, ...visit, ...appointments, ...lab, ...billing, ...dashboard, ...inventory, ...staff, ...reports, ...settings, ...system, ...print, ...insurance, ...einvoice, ...ecoin, ...accounting, ...accountingOps, ...reportsExtra, ...policy, ...growth };

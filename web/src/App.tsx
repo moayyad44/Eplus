@@ -61,6 +61,14 @@ const Account = p(() => import('./pages/system/Account'));
 const Help = p(() => import('./pages/system/Help'));
 const PrintRoutes = p(() => import('./pages/print/PrintRoutes'));
 const AccountingLayout = p(() => import('./pages/accounting/Layout'));
+const GrowthLayout = p(() => import('./pages/growth/Layout'));
+const GrowthHome = p(() => import('./pages/growth/Home'));
+const GrowthLeads = p(() => import('./pages/growth/Leads'));
+const GrowthLead = p(() => import('./pages/growth/LeadDetail'));
+const GrowthKnowledge = p(() => import('./pages/growth/Knowledge'));
+const GrowthServices = p(() => import('./pages/growth/Services'));
+const GrowthQuestions = p(() => import('./pages/growth/Questions'));
+const GrowthAgents = p(() => import('./pages/growth/Agents'));
 const AccDashboard = p(() => import('./pages/accounting/Dashboard'));
 const AccAccounts = p(() => import('./pages/accounting/Accounts'));
 const AccJournal = p(() => import('./pages/accounting/Journal'));
@@ -157,6 +165,15 @@ export default function App() {
         <Route path="bank-reconciliation" element={<Guard any={['accounting.reconcile']}><AccBankRec /></Guard>} />
         <Route path="import" element={<Guard any={['accounting.import']}><AccImports /></Guard>} />
         <Route path="audit" element={<Guard any={['accounting.settings']}><AccAudit /></Guard>} />
+      </Route>
+      <Route path="/growth" element={<Suspense fallback={<PageLoader />}><GrowthLayout /></Suspense>}>
+        <Route index element={<Guard any={['growth.leads.view', 'growth.reports.view']}><GrowthHome /></Guard>} />
+        <Route path="leads" element={<Guard any={['growth.leads.view']}><GrowthLeads /></Guard>} />
+        <Route path="leads/:id" element={<Guard any={['growth.leads.view']}><GrowthLead /></Guard>} />
+        <Route path="knowledge" element={<Guard any={['growth.access']}><GrowthKnowledge /></Guard>} />
+        <Route path="services" element={<Guard any={['growth.access']}><GrowthServices /></Guard>} />
+        <Route path="questions" element={<Guard any={['growth.knowledge.edit', 'growth.knowledge.approve']}><GrowthQuestions /></Guard>} />
+        <Route path="agents" element={<Guard any={['growth.agents.manage', 'growth.reports.view']}><GrowthAgents /></Guard>} />
       </Route>
       <Route element={<AppLayout />}>
         <Route index element={<Home />} />
