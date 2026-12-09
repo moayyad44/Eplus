@@ -6,7 +6,7 @@ import { CheckCircle2, Copy, KeyRound, RefreshCcw, XCircle } from 'lucide-react'
 import { api } from '@/lib/api';
 import { useApiMutation } from '@/lib/hooks';
 import { fmtDateTime } from '@/lib/format';
-import { Badge, Button, Card, CardHeader, ErrorState, Field, Input, PageHeader, PageLoader } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, ErrorState, Field, Input, PageHeader, PageLoader, useConfirm } from '@/components/ui';
 
 const KEYS = ['syncSecret', 'anthropicKey', 'metaAppSecret', 'metaVerifyToken', 'waToken', 'pageToken', 'elevenlabsKey', 'voiceWebhookSecret'] as const;
 type KeyName = (typeof KEYS)[number] | 'voiceToolSecret';
@@ -40,6 +40,8 @@ export default function Connections() {
   }, [q.data]);
   const save = useApiMutation((body: object) => api.put<Conn>('/growth/connections', body), { invalidate: [['growth', 'connections'], ['growth', 'overview']], onSuccess: () => setKeys({}) });
   const sync = useApiMutation(() => api.post('/growth/sync/run'), { invalidate: [['growth', 'connections'], ['growth', 'overview']], success: t('growth.conn.synced') });
+  const confirm = useConfirm();
+  const rotate = useApiMutation(() => api.put<Conn>('/growth/connections', { keys: { voiceToolSecret: null } }), { invalidate: [['growth', 'connections']], success: t('growth.conn.newKeyDone') });
   const reveal = useApiMutation(() => api.post<{ key: string }>('/growth/connections/reveal-voice-key'), { success: false, onSuccess: (r) => copy(r.key, t('growth.conn.copied')) });
   if (q.isLoading) return <PageLoader />;
   if (q.error || !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
@@ -77,7 +79,10 @@ export default function Connections() {
           <div className="grid gap-4 sm:grid-cols-2">
             {(['anthropicKey', 'elevenlabsKey', 'voiceWebhookSecret'] as const).map((k) => <KeyField key={k} name={k} c={c} keys={keys} setKeys={setKeys} />)}
             <Field label={t('growth.conn.fields.voiceToolSecret')} hint={t('growth.conn.voiceToolHint')}>
-              <Button variant="outline" icon={<KeyRound className="h-4 w-4" />} disabled={!c.keys.voiceToolSecret?.set} loading={reveal.isPending} onClick={() => reveal.mutate(undefined)}>{t('growth.conn.copyKey')}</Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" icon={<KeyRound className="h-4 w-4" />} disabled={!c.keys.voiceToolSecret?.set} loading={reveal.isPending} onClick={() => reveal.mutate(undefined)}>{t('growth.conn.copyKey')}</Button>
+                <Button variant="ghost" icon={<RefreshCcw className="h-4 w-4" />} disabled={!c.keys.voiceToolSecret?.set} loading={rotate.isPending} onClick={async () => { if (await confirm({ message: t('growth.conn.newKeyConfirm') })) rotate.mutate(undefined); }}>{t('growth.conn.newKey')}</Button>
+              </div>
             </Field>
           </div>
         </Card>

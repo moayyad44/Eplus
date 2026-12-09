@@ -115,6 +115,17 @@ describe('connections screen', () => {
     expect(JSON.stringify(logs)).not.toContain('sk-ant-test-key-123456');
   });
 
+  it('"new key" replaces the voice tools key and the engine gets the new one', async () => {
+    const before = (await admin.post('/api/growth/connections/reveal-voice-key')).body.key;
+    const r = await admin.put('/api/growth/connections', { keys: { voiceToolSecret: null } });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.keys.voiceToolSecret.set).toBe(true);
+    const after = (await admin.post('/api/growth/connections/reveal-voice-key')).body.key;
+    expect(after).toBeTruthy();
+    expect(after).not.toBe(before);
+    expect(engine.secrets.voiceToolSecret).toBe(after);
+  });
+
   it('keys and the knowledge snapshot reach the engine (approved knowledge, publishable prices only)', async () => {
     expect(engine.secrets.anthropicKey).toBe('sk-ant-test-key-123456');
     expect(engine.secrets.waPhoneNumberId).toBe('PNID');

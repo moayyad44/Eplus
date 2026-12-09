@@ -96,7 +96,7 @@ export default {
         metaAppId: 'App ID', waPhoneNumberId: 'Phone Number ID (واتساب)', pageId: 'Page ID (فيسبوك)', igAccountId: 'Instagram Account ID', graphVersion: 'إصدار Graph API',
       },
       stored: 'محفوظ', notStored: 'غير محفوظ', unreadable: 'لا يمكن فكه (تغيّر مفتاح التشفير) — أدخله من جديد',
-      voiceToolHint: 'يُولّد تلقائياً. انسخه والصقه في إعدادات أدوات ElevenLabs', copyKey: 'نسخ المفتاح', copy: 'نسخ', copied: 'تم النسخ',
+      voiceToolHint: 'يُولّد تلقائياً. انسخه والصقه في إعدادات أدوات ElevenLabs', copyKey: 'نسخ المفتاح', newKey: 'مفتاح جديد', newKeyConfirm: 'رح ينعمل مفتاح جديد لأدوات الصوت والقديم بيوقف فوراً. لازم تحط الجديد بإعدادات ElevenLabs بعدها. متأكد؟', newKeyDone: 'تم إنشاء مفتاح جديد', copy: 'نسخ', copied: 'تم النسخ',
       status: 'الحالة', engineOk: 'المحرّك متصل', engineDown: 'المحرّك لا يستجيب', notConfigured: 'لم يُربط بعد', ok: 'جاهز', missing: 'ناقص',
       lastSync: 'آخر مزامنة', lastError: 'آخر خطأ', snapshotAt: 'آخر إرسال للمعرفة', pending: 'أحداث بانتظار السحب', webhookSeen: 'وصلت رسالة من Meta',
       syncNow: 'مزامنة الآن', synced: 'تمت المزامنة', webhooks: 'روابط Webhook', webhooksHint: 'انسخها في Meta و ElevenLabs',
