@@ -85,7 +85,9 @@ function contextText(s: Snapshot, conv: Conversation, mem: Memory) {
   return `# الوضع الحالي
 الوقت الآن: ${localTime(s.config.timezone)}
 القناة: ${CHANNEL_NAME[conv.channel]}${conv.display_name ? `\nاسم الحساب: ${conv.display_name}` : ''}
-${known.length ? `معلومات معروفة عن العميل:\n${known.join('\n')}` : 'عميل جديد، ما في معلومات سابقة.'}`;
+${known.length ? `معلومات معروفة عن العميل:\n${known.join('\n')}` : 'عميل جديد، ما في معلومات سابقة.'}${
+    conv.disclosed ? '' : `\nأول رد بهاي المحادثة: النظام بيضيف قبل ردك تلقائياً هاي الجملة: "${s.config.disclosure}". لا ترحّب ولا تعرّف عن حالك مرة ثانية، ادخل مباشرة بالجواب.`
+  }`;
 }
 
 // ───────────── Tools (shared by the chat agent and the voice agent) ─────────────
