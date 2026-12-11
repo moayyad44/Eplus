@@ -96,13 +96,15 @@ model User {
   attendance          Attendance[]             @relation("AttendanceUser")
   leaves              Leave[]                  @relation("LeaveUser")
 
-  doctorVisits       Visit[]         @relation("VisitDoctor")
-  doctorAppointments Appointment[]   @relation("AppointmentDoctor")
-  doctorInvoices     Invoice[]       @relation("InvoiceDoctor")
+  doctorVisits       Visit[]              @relation("VisitDoctor")
+  doctorAppointments Appointment[]        @relation("AppointmentDoctor")
+  doctorInvoices     Invoice[]            @relation("InvoiceDoctor")
   consultations      Consultation[]
   prescriptions      Prescription[]
-  labOrders          LabOrder[]      @relation("LabOrderDoctor")
+  labOrders          LabOrder[]           @relation("LabOrderDoctor")
   medicalReports     MedicalReport[]
+  growthLeads        GrowthLead[]         @relation("GrowthLeadAssignee")
+  growthAvailability GrowthAvailability[] @relation("GrowthAvailabilityDoctor")
 
   @@index([roleId])
   @@index([staffType, isActive])
@@ -229,6 +231,7 @@ model Patient {
   insurances     PatientInsurance[]
   authorizations InsuranceAuthorization[]
   claims         InsuranceClaim[]
+  growthLeads    GrowthLead[]
 
   @@index([phone])
   @@index([altPhone])
@@ -357,6 +360,7 @@ model Service {
   claimItems     InsuranceClaimItem[]
 
   nursingNoteServices NursingNoteService[]
+  growthItems         GrowthServiceItem[]
 
   @@index([category, isActive])
   @@index([inventoryItemId])
@@ -438,11 +442,12 @@ model Appointment {
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 
-  patient   Patient    @relation(fields: [patientId], references: [id])
-  doctor    User       @relation("AppointmentDoctor", fields: [doctorId], references: [id])
-  visitType VisitType? @relation(fields: [visitTypeId], references: [id])
-  branch    Branch?    @relation(fields: [branchId], references: [id])
-  visit     Visit?
+  patient     Patient      @relation(fields: [patientId], references: [id])
+  doctor      User         @relation("AppointmentDoctor", fields: [doctorId], references: [id])
+  visitType   VisitType?   @relation(fields: [visitTypeId], references: [id])
+  branch      Branch?      @relation(fields: [branchId], references: [id])
+  visit       Visit?
+  growthLeads GrowthLead[]
 
   @@index([startAt])
   @@index([doctorId, startAt])
@@ -850,16 +855,16 @@ model Attachment {
 
 /// Invoice model/template ("نموذج فاتورة"). All templates share the same invoice serial.
 model InvoiceTemplate {
-  id          String   @id @default(uuid())
-  name        String
-  description String?
-  isDefault   Boolean  @default(false)
-  isActive    Boolean  @default(true)
+  id              String   @id @default(uuid())
+  name            String
+  description     String?
+  isDefault       Boolean  @default(false)
+  isActive        Boolean  @default(true)
   /// Who may invoice with it: these roles (by key) and these users only (none = nobody). The admin role always may.
   allowedRoleKeys String[] @default([])
   allowedUserIds  String[] @default([])
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   items    InvoiceTemplateItem[]
   invoices Invoice[]
@@ -3160,4 +3165,448 @@ model BankReconciliation {
   createdAt        DateTime       @default(now())
 
   @@map("acc_bank_reconciliations")
+}
+
+// ───────────────────────────── AI Growth (patient acquisition) ─────────────────────────────
+// Own tables only (growth_*). The clinic tables are read, and an appointment is created through the
+// existing appointments logic; nothing here changes how patients, appointments or invoices work.
+
+enum GrowthChannel {
+  PHONE
+  WHATSAPP
+  MESSENGER
+  INSTAGRAM
+  WALK_IN
+  REFERRAL
+  OTHER
+}
+
+enum GrowthLeadStatus {
+  NEW
+  INTERESTED
+  APPOINTMENT_REQUESTED
+  APPOINTMENT_CONFIRMED
+  VISITED
+  NOT_INTERESTED
+  FOLLOW_UP
+  HUMAN_SUPPORT
+}
+
+enum GrowthKnowledgeCategory {
+  CLINIC
+  LOCATION
+  CONTACT
+  HOURS
+  SERVICE
+  FAQ
+  OBJECTION
+  OFFER
+  BOOKING_POLICY
+  INTAKE
+  STAFF
+  MARKETING
+  OTHER
+}
+
+enum GrowthKnowledgeStatus {
+  DRAFT
+  APPROVED
+  ARCHIVED
+}
+
+enum GrowthQuestionStatus {
+  OPEN
+  ANSWERED
+  DISMISSED
+}
+
+/// A service line the agents market (general medicine, physiotherapy, cupping, massage…),
+/// linked to billable catalog items. Prices are never stored here: they are read from the catalog.
+model GrowthService {
+  id               String   @id @default(uuid())
+  name             String   @unique
+  description      String?
+  /// Who it is for, value and approach — the marketing brief agents follow for this line.
+  audience         String?
+  valueProposition String?
+  approach         String?
+  isActive         Boolean  @default(true)
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  items        GrowthServiceItem[]
+  knowledge    GrowthKnowledge[]
+  leads        GrowthLead[]
+  questions    GrowthQuestion[]
+  availability GrowthAvailability[]
+
+  @@map("growth_services")
+}
+
+model GrowthServiceItem {
+  growthServiceId String
+  serviceId       String
+  /// The price may be told to customers (manager's approval). Otherwise agents say it is given at the clinic.
+  publishPrice    Boolean  @default(false)
+  note            String?
+  createdAt       DateTime @default(now())
+
+  growthService GrowthService @relation(fields: [growthServiceId], references: [id], onDelete: Cascade)
+  service       Service       @relation(fields: [serviceId], references: [id])
+
+  @@id([growthServiceId, serviceId])
+  @@index([serviceId])
+  @@map("growth_service_items")
+}
+
+/// Approved knowledge shared by the three agents. Agents only ever use APPROVED entries.
+model GrowthKnowledge {
+  id              String                  @id @default(uuid())
+  category        GrowthKnowledgeCategory
+  title           String
+  question        String?
+  content         String
+  growthServiceId String?
+  status          GrowthKnowledgeStatus   @default(DRAFT)
+  version         Int                     @default(1)
+  createdById     String?
+  updatedById     String?
+  approvedById    String?
+  approvedAt      DateTime?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  growthService GrowthService?   @relation(fields: [growthServiceId], references: [id])
+  questions     GrowthQuestion[]
+
+  @@index([status, category])
+  @@index([growthServiceId])
+  @@map("growth_knowledge")
+}
+
+/// One person interested in the clinic, whatever channel they came from (one record per person).
+model GrowthLead {
+  id               String           @id @default(uuid())
+  fullName         String?
+  /// Normalised (07XXXXXXXX). The same phone never makes a second lead.
+  phone            String?
+  source           GrowthChannel
+  sourceDetail     String?
+  growthServiceId  String?
+  status           GrowthLeadStatus @default(NEW)
+  /// 1 (low) … 5 (very interested)
+  interest         Int?
+  requestedAt      DateTime?
+  requestNote      String?
+  confirmedAt      DateTime?
+  visitedAt        DateTime?
+  agentNotes       String?
+  notes            String?
+  lostReason       String?
+  assignedToId     String?
+  patientId        String?
+  appointmentId    String?
+  firstContactAt   DateTime         @default(now())
+  lastContactAt    DateTime         @default(now())
+  nextFollowUpAt   DateTime?
+  followUpAttempts Int              @default(0)
+  doNotContact     Boolean          @default(false)
+  doNotContactAt   DateTime?
+  marketingConsent Boolean          @default(false)
+  consentAt        DateTime?
+  /// Set when this record was merged into another one (it then stays only for history).
+  mergedIntoId     String?
+  createdById      String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  growthService GrowthService?       @relation(fields: [growthServiceId], references: [id])
+  assignedTo    User?                @relation("GrowthLeadAssignee", fields: [assignedToId], references: [id])
+  patient       Patient?             @relation(fields: [patientId], references: [id])
+  appointment   Appointment?         @relation(fields: [appointmentId], references: [id])
+  identities    GrowthLeadIdentity[]
+  activities    GrowthLeadActivity[]
+  questions     GrowthQuestion[]
+  conversations GrowthConversation[]
+  calls         GrowthCall[]
+
+  @@index([phone])
+  @@index([status])
+  @@index([source])
+  @@index([lastContactAt])
+  @@index([assignedToId])
+  @@index([patientId])
+  @@index([mergedIntoId])
+  @@map("growth_leads")
+}
+
+/// A channel identity of a lead (WhatsApp number, Messenger/Instagram user id…). Unique per channel.
+model GrowthLeadIdentity {
+  id          String        @id @default(uuid())
+  leadId      String
+  channel     GrowthChannel
+  externalId  String
+  displayName String?
+  createdAt   DateTime      @default(now())
+
+  lead GrowthLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@unique([channel, externalId])
+  @@index([leadId])
+  @@map("growth_lead_identities")
+}
+
+/// Timeline of a lead: contacts, status changes, notes, merges (by a user or an agent).
+model GrowthLeadActivity {
+  id        String         @id @default(uuid())
+  leadId    String
+  type      String
+  channel   GrowthChannel?
+  body      String?
+  meta      Json?
+  /// User name, or the agent (voice / social / cmo).
+  actor     String?
+  userId    String?
+  createdAt DateTime       @default(now())
+
+  lead GrowthLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
+  @@map("growth_lead_activities")
+}
+
+/// A question an agent could not answer from approved knowledge. The manager's approved answer becomes knowledge.
+model GrowthQuestion {
+  id              String               @id @default(uuid())
+  question        String
+  context         String?
+  channel         GrowthChannel?
+  leadId          String?
+  growthServiceId String?
+  status          GrowthQuestionStatus @default(OPEN)
+  askedCount      Int                  @default(1)
+  knowledgeId     String?
+  resolvedById    String?
+  resolvedAt      DateTime?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  lead          GrowthLead?      @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  growthService GrowthService?   @relation(fields: [growthServiceId], references: [id])
+  knowledge     GrowthKnowledge? @relation(fields: [knowledgeId], references: [id])
+
+  @@index([status, createdAt])
+  @@map("growth_questions")
+}
+
+// ───────────── AI Growth — stage 2+: conversations, calls, costs, CMO ─────────────
+
+enum GrowthConvMode {
+  AGENT
+  HUMAN
+}
+
+enum GrowthProposalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// A WhatsApp / Messenger / Instagram conversation, copied from the cloud engine (the engine keeps it only briefly).
+model GrowthConversation {
+  id              String         @id @default(uuid())
+  /// Id on the cloud engine (used to reply / take over).
+  engineId        String         @unique
+  leadId          String?
+  channel         GrowthChannel
+  externalId      String
+  displayName     String?
+  /// AGENT answers; HUMAN = a staff member took over (agent silent).
+  mode            GrowthConvMode @default(AGENT)
+  lastInboundAt   DateTime?
+  lastMessageAt   DateTime       @default(now())
+  preview         String?
+  unread          Int            @default(0)
+  /// Handed to staff by the agent (request, complaint, emergency…) and not handled yet.
+  needsAttention  Boolean        @default(false)
+  urgent          Boolean        @default(false)
+  attentionReason String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  lead     GrowthLead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  messages GrowthMessage[]
+
+  @@unique([channel, externalId])
+  @@index([lastMessageAt])
+  @@index([leadId])
+  @@index([needsAttention])
+  @@map("growth_conversations")
+}
+
+model GrowthMessage {
+  id             String   @id @default(uuid())
+  conversationId String
+  /// Id on the cloud engine: the same message synced twice is stored once.
+  engineId       String?  @unique
+  direction      String
+  /// CUSTOMER | AGENT | STAFF | SYSTEM
+  author         String
+  type           String   @default("text")
+  body           String?
+  meta           Json?
+  status         String?
+  userId         String?
+  at             DateTime @default(now())
+  createdAt      DateTime @default(now())
+
+  conversation GrowthConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, at])
+  @@index([at])
+  @@map("growth_messages")
+}
+
+/// A phone call handled by the voice agent (summary + transcript after the call).
+model GrowthCall {
+  id          String   @id @default(uuid())
+  engineId    String   @unique
+  leadId      String?
+  caller      String?
+  startedAt   DateTime
+  durationSec Int      @default(0)
+  summary     String?
+  successful  String?
+  transcript  Json?
+  costUsd     Decimal  @default(0) @db.Decimal(12, 6)
+  createdAt   DateTime @default(now())
+
+  lead GrowthLead? @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@index([startedAt])
+  @@index([leadId])
+  @@map("growth_calls")
+}
+
+/// AI spending per day and agent (social, voice, cmo…), as reported by the engine / measured locally.
+model GrowthUsage {
+  day          DateTime @db.Date
+  agent        String
+  costUsd      Decimal  @default(0) @db.Decimal(12, 6)
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  cacheRead    Int      @default(0)
+  calls        Int      @default(0)
+
+  @@id([day, agent])
+  @@map("growth_usage")
+}
+
+/// Engine events already applied (sync is idempotent even if the same event arrives twice).
+model GrowthEventLog {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now())
+
+  @@index([processedAt])
+  @@map("growth_event_log")
+}
+
+/// Weekly hours when a service line can be booked (and with which doctor), used to offer free times.
+model GrowthAvailability {
+  id              String   @id @default(uuid())
+  growthServiceId String
+  doctorId        String
+  /// 0 = Sunday … 6 = Saturday
+  weekday         Int
+  startTime       String
+  endTime         String
+  slotMinutes     Int      @default(30)
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  growthService GrowthService @relation(fields: [growthServiceId], references: [id], onDelete: Cascade)
+  doctor        User          @relation("GrowthAvailabilityDoctor", fields: [doctorId], references: [id])
+
+  @@index([growthServiceId])
+  @@index([doctorId])
+  @@map("growth_availability")
+}
+
+/// Advertising spend entered by the manager (for cost per lead / booking / visit).
+model GrowthAdSpend {
+  id          String         @id @default(uuid())
+  date        DateTime       @db.Date
+  channel     GrowthChannel?
+  platform    String
+  campaign    String?
+  amount      Decimal        @db.Decimal(12, 3)
+  notes       String?
+  createdById String?
+  createdAt   DateTime       @default(now())
+
+  @@index([date])
+  @@map("growth_ad_spend")
+}
+
+/// AI CMO report: figures computed by code (exact), plus the AI's reading of them.
+model GrowthReport {
+  id          String   @id @default(uuid())
+  /// DAILY | WEEKLY | MONTHLY | MANUAL
+  kind        String
+  periodFrom  DateTime
+  periodTo    DateTime
+  metrics     Json
+  /// READY (with AI analysis) | METRICS_ONLY | FAILED
+  status      String
+  summary     String?
+  insights    Json?
+  model       String?
+  costUsd     Decimal? @db.Decimal(12, 6)
+  error       String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  proposals GrowthProposal[]
+
+  @@index([kind, periodFrom])
+  @@map("growth_reports")
+}
+
+/// A change suggested by the AI CMO. Nothing changes until the manager approves it.
+model GrowthProposal {
+  id             String               @id @default(uuid())
+  reportId       String?
+  /// KNOWLEDGE | OBJECTION | AGENT_INSTRUCTION | CAMPAIGN | OFFER | FOLLOW_UP | OTHER
+  type           String
+  title          String
+  rationale      String
+  expectedImpact String?
+  content        String?
+  status         GrowthProposalStatus @default(PENDING)
+  decidedById    String?
+  decidedAt      DateTime?
+  decisionNote   String?
+  knowledgeId    String?
+  createdAt      DateTime             @default(now())
+
+  report GrowthReport? @relation(fields: [reportId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("growth_proposals")
+}
+
+/// The manager's chat with the AI CMO (shared history per user).
+model GrowthCmoMessage {
+  id        String   @id @default(uuid())
+  userId    String
+  role      String
+  content   String
+  costUsd   Decimal? @db.Decimal(12, 6)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("growth_cmo_messages")
 }

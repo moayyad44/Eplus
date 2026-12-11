@@ -10,3 +10,4 @@ server/tests/.uploads
 backups
 *.bat
 *.command
+growth-engine

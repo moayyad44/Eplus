@@ -7,7 +7,8 @@ COPY server/package.json server/package.json
 COPY web/package.json web/package.json
 RUN npm ci
 COPY . .
-RUN npm run build
+# The type check needs more memory than Node's default on small machines (it ran out at ~950 MB).
+RUN NODE_OPTIONS=--max-old-space-size=3072 npm run build
 
 FROM node:22-bookworm-slim
 WORKDIR /app

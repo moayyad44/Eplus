@@ -35,6 +35,8 @@ const schema = z.object({
    * development and tests must point here, so no test invoice can ever reach the real national system.
    */
   JOFOTARA_API_URL: z.string().url().optional(),
+  /** Claude API override for a local mock (tests only; ignored in production, where the official API is used). */
+  ANTHROPIC_BASE_URL: z.string().url().optional(),
   DISABLE_JOBS: z.enum(['true', 'false', '1', '0']).default('false').transform((v) => v === 'true' || v === '1'),
 });
 
