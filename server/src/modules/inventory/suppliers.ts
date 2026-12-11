@@ -9,7 +9,7 @@ import { badRequest, notFound } from '../../lib/errors';
 import { requirePerm } from '../../middleware/auth';
 import { nextCounter, pad } from '../../lib/counters';
 import { D, num, r3 } from '../../lib/money';
-import { dateOnly, ymd } from '../../lib/dates';
+import { atTime, dateOnly, ymd } from '../../lib/dates';
 import { recordMovement, resolveWarehouse } from './service';
 import { enqueue } from '../accounting/link';
 
@@ -285,7 +285,7 @@ suppliersRouter.post(
   requirePerm('suppliers.manage'),
   ah(async (req, res) => {
     const body = parse(
-      z.object({ amount: z.coerce.number().positive(), methodId: z.string().uuid('اختر طريقة الدفع'), purchaseOrderId: z.string().uuid().nullable().optional(), reference: nullableStr(100), notes: nullableStr(300), paidAt: optionalDate }),
+      z.object({ amount: z.coerce.number().positive(), methodId: z.string().uuid('اختر طريقة الدفع'), purchaseOrderId: z.string().uuid().nullable().optional(), reference: nullableStr(100), notes: nullableStr(300), paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}/, 'تاريخ غير صالح').nullable().optional() }),
       req.body,
     );
     const p = await prisma.$transaction(async (tx) => {
@@ -295,7 +295,15 @@ suppliersRouter.post(
         const po = await tx.purchaseOrder.findUnique({ where: { id: body.purchaseOrderId } });
         if (!po || po.supplierId !== s.id) throw badRequest('أمر الشراء لا يخص هذا المورد');
       }
-      const row = await tx.supplierPayment.create({ data: { ...body, paidAt: body.paidAt ?? new Date(), supplierId: s.id, createdById: req.ctx.userId } });
+      // A chosen calendar day: today keeps the real time; an earlier day is stamped at noon so it never drifts across midnight.
+      const now = new Date();
+      const day = body.paidAt ? body.paidAt.slice(0, 10) : ymd(now);
+      if (day > ymd(now)) throw badRequest('لا يمكن تسجيل دفعة بتاريخ مستقبلي');
+      if (await tx.fiscalPeriod.findFirst({ where: { status: 'CLOSED', startDate: { lte: dateOnly(day) }, endDate: { gte: dateOnly(day) } } })) {
+        throw badRequest('الفترة المحاسبية لهذا التاريخ مقفلة');
+      }
+      const paidAt = day === ymd(now) ? now : atTime(day, '12:00');
+      const row = await tx.supplierPayment.create({ data: { ...body, paidAt, supplierId: s.id, createdById: req.ctx.userId } });
       await enqueue(tx, 'supplier-payment', row.id);
       await audit(tx, req.ctx, { action: 'supplier_payment.create', entityType: 'supplier', entityId: s.id, summary: `دفعة ${body.amount} للمورد ${s.name}`, after: row });
       return row;

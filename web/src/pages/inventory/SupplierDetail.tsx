@@ -6,7 +6,7 @@ import { Pencil, Plus, Wallet } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApiMutation } from '@/lib/hooks';
-import { fmtDate, fmtDateTime, money } from '@/lib/format';
+import { fmtDate, fmtDateTime, money, ymd } from '@/lib/format';
 import { Button, Card, CardHeader, DataTable, Dialog, ErrorState, Field, Input, PageHeader, PageLoader, Select, StatCard, useConfirm } from '@/components/ui';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { usePaymentMethods } from '@/components/shared/PaymentDialog';
@@ -26,9 +26,9 @@ export default function SupplierDetail() {
   const methods = usePaymentMethods();
   const [edit, setEdit] = useState(false);
   const [pay, setPay] = useState(false);
-  const [pv, setPv] = useState({ amount: '', methodId: '', purchaseOrderId: '', reference: '' });
+  const [pv, setPv] = useState({ amount: '', methodId: '', purchaseOrderId: '', reference: '', paidAt: ymd() });
   const q = useQuery({ queryKey: ['suppliers', id], queryFn: () => api.get<Detail>(`/suppliers/${id}`) });
-  const addPay = useApiMutation(() => api.post(`/suppliers/${id}/payments`, { ...pv, amount: Number(pv.amount), purchaseOrderId: pv.purchaseOrderId || null }), { invalidate: [['suppliers']], onSuccess: () => { setPay(false); setPv({ amount: '', methodId: '', purchaseOrderId: '', reference: '' }); } });
+  const addPay = useApiMutation(() => api.post(`/suppliers/${id}/payments`, { ...pv, amount: Number(pv.amount), purchaseOrderId: pv.purchaseOrderId || null }), { invalidate: [['suppliers']], onSuccess: () => { setPay(false); setPv({ amount: '', methodId: '', purchaseOrderId: '', reference: '', paidAt: ymd() }); } });
   const voidPay = useApiMutation((v: { id: string; reason: string }) => api.post(`/suppliers/payments/${v.id}/void`, { reason: v.reason }), { invalidate: [['suppliers']] });
   if (q.isLoading) return <PageLoader />;
   if (q.error || !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
@@ -76,6 +76,7 @@ export default function SupplierDetail() {
       <Dialog open={pay} onClose={() => setPay(false)} size="sm" title={t('suppliers.addPayment')} footer={<><Button variant="outline" onClick={() => setPay(false)}>{t('common.cancel')}</Button><Button loading={addPay.isPending} onClick={() => addPay.mutate(undefined)}>{t('common.save')}</Button></>}>
         <div className="space-y-3">
           <Field label={t('common.amount')} required error={addPay.fieldErrors.amount}><Input type="number" step="0.001" value={pv.amount} onChange={(e) => setPv({ ...pv, amount: e.target.value })} dir="ltr" /></Field>
+          <Field label={t('common.date')} required error={addPay.fieldErrors.paidAt}><Input type="date" value={pv.paidAt} max={ymd()} onChange={(e) => setPv({ ...pv, paidAt: e.target.value })} dir="ltr" /></Field>
           <Field label={t('common.paymentMethod')} required error={addPay.fieldErrors.methodId}><Select value={pv.methodId} onChange={(e) => setPv({ ...pv, methodId: e.target.value })} placeholder={t('common.select')}>{methods.data?.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</Select></Field>
           <Field label={t('suppliers.purchaseOrder')}><Select value={pv.purchaseOrderId} onChange={(e) => setPv({ ...pv, purchaseOrderId: e.target.value })} placeholder={t('common.none')}>{s.purchaseOrders.map((p) => <option key={p.id} value={p.id}>{p.poNumber} — {money(p.total)}</option>)}</Select></Field>
           <Field label={t('common.reference')}><Input value={pv.reference} onChange={(e) => setPv({ ...pv, reference: e.target.value })} /></Field>
