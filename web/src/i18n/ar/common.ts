@@ -4,7 +4,7 @@ export default {
     save: 'حفظ', saveChanges: 'حفظ التغييرات', cancel: 'إلغاء', close: 'إغلاق', add: 'إضافة', edit: 'تعديل', delete: 'حذف', remove: 'إزالة',
     confirm: 'تأكيد', back: 'رجوع', search: 'بحث', searchPlaceholder: 'بحث…', filter: 'تصفية', all: 'الكل', yes: 'نعم', no: 'لا',
     loading: 'جارِ التحميل…', saving: 'جارِ الحفظ…', saved: 'تم الحفظ بنجاح', created: 'تمت الإضافة بنجاح', updated: 'تم التحديث بنجاح',
-    actions: 'إجراءات', details: 'التفاصيل', view: 'عرض', open: 'فتح', print: 'طباعة', export: 'تصدير', exportCsv: 'Excel / CSV', exportPdf: 'PDF',
+    actions: 'إجراءات', details: 'التفاصيل', view: 'عرض', open: 'فتح', print: 'طباعة', export: 'تصدير', exportCsv: 'Excel', exportPdf: 'PDF',
     refresh: 'تحديث', retry: 'إعادة المحاولة', next: 'التالي', previous: 'السابق', notes: 'ملاحظات', reason: 'السبب', description: 'الوصف',
     date: 'التاريخ', time: 'الوقت', from: 'من', to: 'إلى', today: 'اليوم', yesterday: 'أمس', thisWeek: 'هذا الأسبوع', thisMonth: 'هذا الشهر',
     lastMonth: 'الشهر الماضي', custom: 'فترة مخصصة', status: 'الحالة', type: 'النوع', name: 'الاسم', phone: 'الهاتف', email: 'البريد الإلكتروني',

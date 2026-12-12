@@ -225,7 +225,7 @@ function Reports() {
             <option value="">{t('ec.filters.allDoctors')}</option>
             {doctors.data?.map((d) => <option key={d.id} value={d.id}>{d.fullName}</option>)}
           </Select>
-          <Button className="ms-auto" variant="outline" icon={<Download className="h-4 w-4" />} disabled={!q.data} onClick={() => exportCsv(`ecoin-${range.from}-${range.to}.csv`, [{ header: t('ec.col.doctor'), value: (r: ReportRow) => r.name }, ...cols.map((c) => ({ header: c.l, value: (r: ReportRow) => r[c.k] }))], q.data!.rows)}>CSV</Button>
+          <Button className="ms-auto" variant="outline" icon={<Download className="h-4 w-4" />} disabled={!q.data} onClick={() => exportCsv(`ecoin-${range.from}-${range.to}.csv`, [{ header: t('ec.col.doctor'), value: (r: ReportRow) => r.name }, ...cols.map((c) => ({ header: c.l, value: (r: ReportRow) => r[c.k] }))], q.data!.rows)}>Excel</Button>
         </div>
       </Card>
       {tot && (
