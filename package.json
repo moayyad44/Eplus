@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "concurrently -n api,web -c blue,cyan \"npm:dev -w server\" \"npm:dev -w web\"",
     "build": "npm run build -w server && npm run build -w web",
+    "build:docker": "npm run build:docker -w server && npm run build:docker -w web",
     "start": "npm run start -w server",
     "db:migrate": "npm run db:migrate -w server",
     "db:deploy": "npm run db:deploy -w server",

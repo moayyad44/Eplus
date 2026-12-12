@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:docker": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "i18n:check": "tsx scripts/check-i18n.ts"

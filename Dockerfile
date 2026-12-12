@@ -5,10 +5,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -
 COPY package.json package-lock.json ./
 COPY server/package.json server/package.json
 COPY web/package.json web/package.json
-RUN npm ci
+# The npm download cache is kept between updates, so only new or changed libraries are downloaded.
+RUN --mount=type=cache,target=/root/.npm npm ci --prefer-offline --no-audit --no-fund
 COPY . .
-# The type check needs more memory than Node's default on small machines (it ran out at ~950 MB).
-RUN NODE_OPTIONS=--max-old-space-size=3072 npm run build
+# Compile without re-running the full type check: the code is type-checked (and tested) before every change is
+# published, and on a clinic PC that check took most of the update time and memory. Same output, much faster.
+RUN NODE_OPTIONS=--max-old-space-size=2048 npm run build:docker
 
 FROM node:22-bookworm-slim
 WORKDIR /app
