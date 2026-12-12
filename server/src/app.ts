@@ -1,5 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import compression from 'compression';
 import express, { Router } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -72,6 +73,8 @@ export function createApp() {
   const httpHeaders = securityHeaders(false);
   app.use((req, res, next) => (isSecureRequest(req) ? httpsHeaders : httpHeaders)(req, res, next));
   if (env.CORS_ORIGIN) app.use(cors({ origin: env.CORS_ORIGIN.split(','), credentials: true }));
+  // gzip: pages and lists reach other devices (Wi-Fi, Tailscale) several times smaller.
+  app.use(compression());
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use('/api', rateLimit({ windowMs: 60_000, limit: env.NODE_ENV === 'test' ? 100_000 : 600, standardHeaders: 'draft-7', legacyHeaders: false }));
@@ -141,7 +144,14 @@ export function createApp() {
   // Production: serve the built SPA from the same origin (keeps cookies SameSite=strict).
   const webDist = path.resolve(env.WEB_DIST ?? path.join(__dirname, '../../web/dist'));
   if (fs.existsSync(path.join(webDist, 'index.html'))) {
-    app.use(express.static(webDist, { index: false, maxAge: '7d', setHeaders: (res, p) => p.endsWith('.html') && res.setHeader('Cache-Control', 'no-cache') }));
+    // Built files carry a content hash in their name, so a device keeps them until an update changes them.
+    app.use(express.static(webDist, {
+      index: false, maxAge: '7d',
+      setHeaders: (res, p) => {
+        if (p.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+        else if (p.includes(`${path.sep}assets${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      },
+    }));
     app.get('*', (_req, res) => res.sendFile(path.join(webDist, 'index.html'), { headers: { 'Cache-Control': 'no-cache' } }));
   }
 
