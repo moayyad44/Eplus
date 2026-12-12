@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { api, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApiMutation } from '@/lib/hooks';
-import { joinDate, money, num, setDateFormat, type DateFormat } from '@/lib/format';
+import { money, num, setDateFormat, type DateFormat } from '@/lib/format';
 import type { Service } from '@/lib/types';
 import type { InvoiceTemplate } from '@/lib/billing';
 import { Badge, Button, Card, CardHeader, Checkbox, Dialog, Field, IconButton, Input, PageHeader, PageLoader, Select, Tabs, Textarea, useConfirm } from '@/components/ui';
@@ -41,7 +41,7 @@ export default function Settings() {
       <PageHeader title={t('settings.title')} subtitle={t('settings.subtitle')} />
       <Tabs items={keys.map((k) => ({ key: k, label: t(`settings.tabs.${k}`) }))} value={tab} onChange={setTab} className="mb-4 lg:flex-wrap" />
       {tab === 'clinic' && <ClinicTab />}
-      {tab === 'financial' && <KeyValueForm settingKey="financial" fields={[['currency', 'text'], ['currencySymbol', 'text'], ['decimals', 'number'], ['defaultTaxRate', 'number'], ['invoicePrefix', 'text'], ['receiptPrefix', 'text'], ['invoiceDueDays', 'number'], ['invoiceFooter', 'textarea'], ['thermalReceipt', 'checkbox'], ['requireVisit', 'checkbox']]} ns="financial" />}
+      {tab === 'financial' && <KeyValueForm settingKey="financial" fields={[['currency', 'text'], ['currencySymbol', 'text'], ['decimals', 'number'], ['defaultTaxRate', 'number'], ['invoicePrefix', 'text'], ['receiptPrefix', 'text'], ['invoiceDueDays', 'number'], ['dateFormat', { options: ['DMY', 'MDY', 'YMD'] }], ['invoiceFooter', 'textarea'], ['thermalReceipt', 'checkbox'], ['requireVisit', 'checkbox']]} ns="financial" />}
       {tab === 'paymentMethods' && <PaymentMethods />}
       {tab === 'templates' && <Templates />}
       {tab === 'services' && <Services />}
@@ -78,14 +78,16 @@ function useSettings() {
   return useQuery({ queryKey: ['settings'], queryFn: () => api.get<SettingsData>('/settings') });
 }
 
-function KeyValueForm({ settingKey, fields, ns }: { settingKey: string; fields: [string, 'text' | 'number' | 'textarea' | 'checkbox'][]; ns: string }) {
+type KvType = 'text' | 'number' | 'textarea' | 'checkbox' | { options: string[] };
+
+function KeyValueForm({ settingKey, fields, ns }: { settingKey: string; fields: [string, KvType][]; ns: string }) {
   const { t } = useTranslation();
   const { can, refresh } = useAuth();
   const s = useSettings();
   const [v, setV] = useState<Record<string, unknown>>({});
   const stored = JSON.stringify(s.data?.[settingKey] ?? null);
   useEffect(() => { if (s.data) setV(s.data[settingKey] ?? {}); }, [stored, settingKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const save = useApiMutation(() => api.put(`/settings/${settingKey}`, Object.fromEntries(fields.map(([k, type]) => [k, type === 'number' ? Number(v[k]) : v[k]]))), { invalidate: [['settings']], onSuccess: () => refresh() });
+  const save = useApiMutation(() => api.put(`/settings/${settingKey}`, Object.fromEntries(fields.map(([k, type]) => [k, type === 'number' ? Number(v[k]) : v[k]]))), { invalidate: [['settings']], onSuccess: () => { if (settingKey === 'financial') setDateFormat(v.dateFormat as DateFormat); refresh(); } });
   if (!s.data) return <PageLoader />;
   const editable = can('settings.manage');
   return (
@@ -95,7 +97,11 @@ function KeyValueForm({ settingKey, fields, ns }: { settingKey: string; fields: 
           <Checkbox key={k} className="sm:col-span-2 lg:col-span-3" label={t(`settings.${ns}.${k}`)} checked={Boolean(v[k])} disabled={!editable} onChange={(e) => setV({ ...v, [k]: e.target.checked })} />
         ) : (
           <Field key={k} label={t(`settings.${ns}.${k}`)} error={save.fieldErrors[k]} className={type === 'textarea' ? 'sm:col-span-2 lg:col-span-3' : ''}>
-            {type === 'textarea' ? <Textarea rows={2} value={String(v[k] ?? '')} disabled={!editable} onChange={(e) => setV({ ...v, [k]: e.target.value })} /> : <Input type={type} value={String(v[k] ?? '')} disabled={!editable} onChange={(e) => setV({ ...v, [k]: e.target.value })} />}
+            {typeof type === 'object' ? (
+              <Select value={String(v[k] ?? '')} disabled={!editable} onChange={(e) => setV({ ...v, [k]: e.target.value })}>
+                {type.options.map((o) => <option key={o} value={o}>{t(`settings.${ns}.opt.${k}.${o}`)}</option>)}
+              </Select>
+            ) : type === 'textarea' ? <Textarea rows={2} value={String(v[k] ?? '')} disabled={!editable} onChange={(e) => setV({ ...v, [k]: e.target.value })} /> : <Input type={type} value={String(v[k] ?? '')} disabled={!editable} onChange={(e) => setV({ ...v, [k]: e.target.value })} />}
           </Field>
         ))}
       </div>
@@ -135,36 +141,8 @@ function ClinicTab() {
           )}
         </div>
       </Card>
-      <DateFormatCard />
       <KeyValueForm settingKey="clinic" ns="clinic" fields={[['name', 'text'], ['nameEn', 'text'], ['phone', 'text'], ['email', 'text'], ['website', 'text'], ['taxNumber', 'text'], ['address', 'textarea'], ['workingHours', 'textarea'], ['reportFooter', 'textarea']]} />
     </div>
-  );
-}
-
-/** How dates are shown and typed across the whole system (instead of each computer's own setting). */
-function DateFormatCard() {
-  const { t } = useTranslation();
-  const { can, refresh } = useAuth();
-  const s = useSettings();
-  const stored = ((s.data?.clinic as { dateFormat?: DateFormat } | undefined)?.dateFormat) ?? 'DMY';
-  const [f, setF] = useState<DateFormat>(stored);
-  useEffect(() => setF(stored), [stored]);
-  const save = useApiMutation(() => api.put('/settings/clinic', { dateFormat: f }), { invalidate: [['settings']], onSuccess: () => { setDateFormat(f); refresh(); } });
-  const now = new Date();
-  const sample = (x: DateFormat) => { setDateFormat(x); const r = joinDate(now.getFullYear(), now.getMonth() + 1, now.getDate()); setDateFormat(stored); return r; };
-  const editable = can('settings.manage');
-  return (
-    <Card>
-      <CardHeader title={t('settings.clinic.dateFormat')} subtitle={t('settings.clinic.dateFormatHint')} />
-      <div className="flex flex-wrap items-end gap-3">
-        <Field label={t('settings.clinic.dateFormat')} className="w-64">
-          <Select value={f} disabled={!editable} onChange={(e) => setF(e.target.value as DateFormat)}>
-            {(['DMY', 'MDY', 'YMD'] as const).map((x) => <option key={x} value={x}>{t(`settings.clinic.df.${x}`)} — {sample(x)}</option>)}
-          </Select>
-        </Field>
-        {editable && <Button loading={save.isPending} disabled={f === stored} onClick={() => save.mutate(undefined)}>{t('common.saveChanges')}</Button>}
-      </div>
-    </Card>
   );
 }
 

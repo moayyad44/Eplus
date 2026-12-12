@@ -130,7 +130,7 @@ function NotFound() {
 export default function App() {
   const { me } = useAuth();
   const { i18n } = useTranslation();
-  if (me) setDateFormat(me.clinic.dateFormat); // before children render, so every date uses it
+  if (me) setDateFormat(me.dateFormat); // before children render, so every date uses it
   useEffect(() => {
     if (me) setCurrency(me.currency);
   }, [me]);

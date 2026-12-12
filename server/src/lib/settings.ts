@@ -14,13 +14,13 @@ export const settingSchemas = {
     workingHours: z.string().max(300).default(''),
     taxNumber: z.string().max(60).default(''),
     reportFooter: z.string().max(500).default(''),
-    /** How dates are shown and typed everywhere: DMY = dd/mm/yyyy, MDY = mm/dd/yyyy, YMD = yyyy-mm-dd. */
-    dateFormat: z.enum(['DMY', 'MDY', 'YMD']).default('DMY'),
   }),
   financial: z.object({
     currency: z.string().min(1).max(10).default('JOD'),
     currencySymbol: z.string().max(10).default('د.أ'),
-    decimals: z.number().int().min(0).max(3).default(3),
+    decimals: z.number({ invalid_type_error: 'أدخل رقماً' }).int('رقم صحيح فقط').min(0, 'لا يقل عن 0').max(3, 'الحد الأقصى 3 خانات عشرية (المبالغ تُحفظ بـ 3 خانات)').default(3),
+    /** How dates are shown and typed everywhere: DMY = dd/mm/yyyy, MDY = mm/dd/yyyy, YMD = yyyy-mm-dd. */
+    dateFormat: z.enum(['DMY', 'MDY', 'YMD']).default('DMY'),
     defaultTaxRate: z.number().min(0).max(100).default(0),
     invoicePrefix: z.string().max(12).default('INV-'),
     receiptPrefix: z.string().max(12).default('RCP-'),
