@@ -12,6 +12,12 @@ export const money = (v: unknown, withSymbol = true) => {
   return withSymbol ? `${s} ${currency.symbol}` : s;
 };
 
+/** Unit cost / unit price: up to 4 decimals (at least the currency's), so quantity × unit comes out right to 3. */
+export const unitMoney = (v: unknown, withSymbol = true) => {
+  const s = num(v).toLocaleString('en-US', { minimumFractionDigits: currency.decimals, maximumFractionDigits: 4 });
+  return withSymbol ? `${s} ${currency.symbol}` : s;
+};
+
 export const qty = (v: unknown) => num(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
 
 const d = (v: string | Date) => (typeof v === 'string' ? new Date(v) : v);

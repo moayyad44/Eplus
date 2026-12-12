@@ -6,7 +6,7 @@ import { Archive, ArrowLeftRight, Pencil, Truck } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApiMutation } from '@/lib/hooks';
-import { fmtDateTime, fmtDay, money, num, qty } from '@/lib/format';
+import { fmtDateTime, fmtDay, money, num, qty, unitMoney } from '@/lib/format';
 import { Badge, Button, Card, CardHeader, DataTable, ErrorState, PageHeader, PageLoader, StatCard, useConfirm } from '@/components/ui';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { ItemDialog, MovementDialog, type Item } from './shared';
@@ -43,7 +43,7 @@ export default function ItemDetail() {
       />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label={t('inventory.quantity')} value={`${qty(i.quantity)} ${i.unit?.symbol ?? ''}`} tone={low ? 'danger' : 'success'} hint={`${t('inventory.minQuantity')}: ${qty(i.minQuantity)}`} />
-        <StatCard label={t('inventory.purchasePrice')} value={money(i.purchasePrice)} hint={i.salePrice != null ? `${t('inventory.salePrice')}: ${money(i.salePrice)}` : undefined} />
+        <StatCard label={t('inventory.purchasePrice')} value={unitMoney(i.purchasePrice)} hint={i.salePrice != null ? `${t('inventory.salePrice')}: ${money(i.salePrice)}` : undefined} />
         <StatCard label={t('inventory.stockValue')} value={money(num(i.quantity) * num(i.purchasePrice))} tone="violet" />
         <StatCard label={t('inventory.expiryDate')} value={fmtDay(i.expiryDate)} hint={i.batchNumber ? `${t('inventory.batch')}: ${i.batchNumber}` : undefined} tone="warning" />
       </div>

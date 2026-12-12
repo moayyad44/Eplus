@@ -239,7 +239,7 @@ async function plan(db: Db, kind: Kind, id: string, m: Mapping): Promise<Plan> {
       if (perpetual) {
         // Sold items, less what an edit of the issued invoice put back (a cancellation is booked by its own entry).
         const sold = await db.inventoryTransaction.findMany({ where: { referenceType: 'invoice', referenceId: inv.id, OR: [{ type: 'SALE' }, { type: 'SALE_REVERSAL', reason: EDIT_REVERSAL }] }, include: { item: { select: { purchasePrice: true } } } });
-        const cost = sold.reduce((t, s) => t.sub(D(s.quantity).mul(s.unitCost ?? s.item.purchasePrice)), D(0));
+        const cost = r3(sold.reduce((t, s) => t.sub(D(s.quantity).mul(s.unitCost ?? s.item.purchasePrice)), D(0)));
         lines.push(L(m.role('COGS'), cost, 0, { description: 'تكلفة الأصناف المباعة' }), L(m.role('INVENTORY'), 0, cost));
       }
       const real = nonZero(lines);

@@ -8,7 +8,7 @@ import { api, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApiMutation } from '@/lib/hooks';
 import { useSuppliersLookup } from '@/lib/catalogs';
-import { fmtDate, money, num, qty } from '@/lib/format';
+import { fmtDate, money, num, qty, unitMoney } from '@/lib/format';
 import { Button, Card, Dialog, ErrorState, Field, IconButton, Input, PageHeader, PageLoader, Select, Textarea, useConfirm } from '@/components/ui';
 import { WarehouseSelect, useDefaultWarehouseId } from './shared';
 import { StatusBadge } from '@/components/shared/StatusBadge';
@@ -52,7 +52,8 @@ export default function PurchaseOrderPage() {
 
   if (!isNew && q.isLoading) return <PageLoader />;
   if (!isNew && (q.error || !q.data)) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
-  const total = lines.reduce((a, l) => a + num(l.quantity) * num(l.unitCost), 0);
+  const r3 = (x: number) => Math.round(x * 1000) / 1000; // each line to 3 decimals, as the server stores it
+  const total = lines.reduce((a, l) => a + r3(num(l.quantity) * num(l.unitCost)), 0);
   const setLine = (i: number, p: Partial<Line>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...p } : l)));
 
   return (
@@ -103,7 +104,7 @@ export default function PurchaseOrderPage() {
                 <tr key={l.itemId} className="border-b border-line">
                   <td className="p-2 font-semibold">{l.name}</td>
                   <td className="p-2">{editable ? <Input type="number" min={0} value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} className="!h-9" dir="ltr" /> : qty(l.quantity)}</td>
-                  <td className="p-2">{editable ? <Input type="number" step="0.001" min={0} value={l.unitCost} onChange={(e) => setLine(i, { unitCost: e.target.value })} className="!h-9" dir="ltr" /> : money(l.unitCost)}</td>
+                  <td className="p-2">{editable ? <Input type="number" step="0.0001" min={0} value={l.unitCost} onChange={(e) => setLine(i, { unitCost: e.target.value })} className="!h-9" dir="ltr" /> : unitMoney(l.unitCost)}</td>
                   <td className="p-2">{editable ? <Input value={l.batchNumber} onChange={(e) => setLine(i, { batchNumber: e.target.value })} className="!h-9" dir="ltr" /> : l.batchNumber || '—'}</td>
                   <td className="p-2">{editable ? <Input type="date" value={l.expiryDate} onChange={(e) => setLine(i, { expiryDate: e.target.value })} className="!h-9" /> : l.expiryDate || '—'}</td>
                   <td className="p-2 text-end font-bold tabular-nums">{money(num(l.quantity) * num(l.unitCost))}</td>

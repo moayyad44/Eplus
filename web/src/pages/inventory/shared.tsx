@@ -60,7 +60,7 @@ export function ItemDialog({ item, onClose, onSaved }: { item?: Item; onClose: (
         {!item && Number(v.openingQuantity) > 0 && <Field label={t('inventory.openingWarehouse')}><WarehouseSelect value={v.openingWarehouseId || defaultWh} onChange={(id) => setV({ ...v, openingWarehouseId: id })} /></Field>}
         {item && <Field label={t('inventory.quantity')} hint={t('inventory.qtyLocked')}><Input value={num(item.quantity)} disabled dir="ltr" /></Field>}
         <Field label={t('inventory.minQuantity')}><Input type="number" min={0} {...f('minQuantity')} dir="ltr" /></Field>
-        <Field label={t('inventory.purchasePrice')}><Input type="number" step="0.001" min={0} {...f('purchasePrice')} dir="ltr" /></Field>
+        <Field label={t('inventory.purchasePrice')}><Input type="number" step="0.0001" min={0} {...f('purchasePrice')} dir="ltr" /></Field>
         <Field label={t('inventory.salePrice')}><Input type="number" step="0.001" min={0} {...f('salePrice')} dir="ltr" /></Field>
         <Field label={t('inventory.supplier')}><Select {...f('supplierId')} placeholder={t('common.none')}>{suppliers.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
         <Field label={t('inventory.expiryDate')}><Input type="date" {...f('expiryDate')} /></Field>
@@ -98,7 +98,7 @@ export function MovementDialog({ item, onClose }: { item: Item; onClose: () => v
           </div>
         </Field>
         <Field label={t('inventory.movementQty')} required error={fe.quantity} hint={v.type === 'ADJUSTMENT' ? t('inventory.adjustHint') : undefined}><Input type="number" step="any" {...f('quantity')} dir="ltr" invalid={!!fe.quantity} /></Field>
-        {stockIn && <Field label={t('inventory.unitCost')}><Input type="number" step="0.001" {...f('unitCost')} dir="ltr" /></Field>}
+        {stockIn && <Field label={t('inventory.unitCost')}><Input type="number" step="0.0001" {...f('unitCost')} dir="ltr" /></Field>}
         <Field label={t('inventory.reason')} required error={fe.reason} className="sm:col-span-2"><Input {...f('reason')} invalid={!!fe.reason} /></Field>
         <Field label={t('inventory.reference')}><Input {...f('reference')} /></Field>
         {stockIn && <><Field label={t('inventory.batch')}><Input {...f('batchNumber')} dir="ltr" /></Field><Field label={t('inventory.expiryDate')}><Input type="date" {...f('expiryDate')} /></Field></>}

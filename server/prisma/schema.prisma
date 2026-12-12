@@ -1535,7 +1535,7 @@ model InventoryItem {
   /// Cached on-hand quantity. Only ever changed together with an InventoryTransaction row.
   quantity      Decimal   @default(0) @db.Decimal(12, 2)
   minQuantity   Decimal   @default(0) @db.Decimal(12, 2)
-  purchasePrice Decimal   @default(0) @db.Decimal(12, 3)
+  purchasePrice Decimal   @default(0) @db.Decimal(14, 4)
   salePrice     Decimal?  @db.Decimal(12, 3)
   supplierId    String?
   expiryDate    DateTime? @db.Date
@@ -1592,7 +1592,7 @@ model InventoryTransaction {
   warehouseId           String
   /// Quantity of the item in this warehouse after this movement.
   warehouseBalanceAfter Decimal?         @db.Decimal(12, 2)
-  unitCost              Decimal?         @db.Decimal(12, 3)
+  unitCost              Decimal?         @db.Decimal(14, 4)
   reason                String?
   reference             String?
   referenceType         String?
@@ -1782,7 +1782,7 @@ model PurchaseOrderItem {
   purchaseOrderId String
   itemId          String
   quantity        Decimal   @db.Decimal(12, 2)
-  unitCost        Decimal   @db.Decimal(12, 3)
+  unitCost        Decimal   @db.Decimal(14, 4)
   lineTotal       Decimal   @db.Decimal(12, 3)
   batchNumber     String?
   expiryDate      DateTime? @db.Date

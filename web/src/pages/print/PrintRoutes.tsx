@@ -9,7 +9,7 @@ import { isTouchDevice, sharePdf } from '@/lib/sharePdf';
 import clsx from 'clsx';
 import { api, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { fmtDate, fmtDateTime, money, num, qty } from '@/lib/format';
+import { fmtDate, fmtDateTime, money, num, qty, unitMoney } from '@/lib/format';
 import type { Invoice } from '@/lib/billing';
 import type { Patient } from '@/lib/types';
 import { bp, type LabOrder, type ReportFields, type RxItem, type TimelineVisit } from '@/lib/clinical';
@@ -226,7 +226,7 @@ function PurchasePrint() {
             <thead><tr className="bg-primary-50"><th className={`${td} w-8`}>#</th><th className={`${td} text-start`}>{t('suppliers.item')}</th><th className={td}>SKU</th><th className={td}>{t('suppliers.qty')}</th><th className={td}>{t('suppliers.cost')}</th><th className={td}>{t('print.po.batch')}</th><th className={td}>{t('print.po.expiry')}</th><th className={`${td} text-end`}>{t('suppliers.lineTotal')}</th></tr></thead>
             <tbody>
               {d.items.map((i, n) => (
-                <tr key={`${i.itemId}-${n}`}><td className={`${td} text-center`}>{n + 1}</td><td className={td}>{i.item.name}</td><td className={`${td} text-center`} dir="ltr">{i.item.sku}</td><td className={`${td} text-center`}>{qty(i.quantity)} {i.item.unit?.symbol ?? ''}</td><td className={`${td} text-center`}>{money(i.unitCost)}</td><td className={`${td} text-center`} dir="ltr">{i.batchNumber || '—'}</td><td className={`${td} text-center`}>{i.expiryDate ? fmtDate(i.expiryDate) : '—'}</td><td className={`${td} text-end`}>{money(i.lineTotal)}</td></tr>
+                <tr key={`${i.itemId}-${n}`}><td className={`${td} text-center`}>{n + 1}</td><td className={td}>{i.item.name}</td><td className={`${td} text-center`} dir="ltr">{i.item.sku}</td><td className={`${td} text-center`}>{qty(i.quantity)} {i.item.unit?.symbol ?? ''}</td><td className={`${td} text-center`}>{unitMoney(i.unitCost)}</td><td className={`${td} text-center`} dir="ltr">{i.batchNumber || '—'}</td><td className={`${td} text-center`}>{i.expiryDate ? fmtDate(i.expiryDate) : '—'}</td><td className={`${td} text-end`}>{money(i.lineTotal)}</td></tr>
               ))}
             </tbody>
             <tfoot>

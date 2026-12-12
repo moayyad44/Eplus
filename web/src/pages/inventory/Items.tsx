@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { usePagedList } from '@/lib/hooks';
 import { useCatalog } from '@/lib/catalogs';
 import { exportCsv } from '@/lib/export';
-import { fmtDay, money, num, qty } from '@/lib/format';
+import { fmtDay, money, num, qty, unitMoney } from '@/lib/format';
 import { Badge, Button, Card, DataTable, IconButton, PageHeader, Pagination, SearchInput, Segmented, Select, StatCard } from '@/components/ui';
 import { ItemDialog, MovementDialog, WarehouseSelect, type Item } from './shared';
 
@@ -74,7 +74,7 @@ export default function Items() {
               ),
             },
             { key: 'min', header: t('inventory.minQuantity'), hideOnMobile: true, cell: (r) => qty(r.minQuantity) },
-            { key: 'p', header: t('inventory.purchasePrice'), hideOnMobile: true, cell: (r) => money(r.purchasePrice) },
+            { key: 'p', header: t('inventory.purchasePrice'), hideOnMobile: true, cell: (r) => unitMoney(r.purchasePrice) },
             { key: 'expiryDate', header: t('inventory.expiryDate'), sortable: true, cell: (r) => { const s = expiryState(r.expiryDate); return <span className="flex items-center gap-1">{fmtDay(r.expiryDate)}{s && <Badge tone={s === 'expired' ? 'danger' : 'warning'} dot={false}>{s === 'expired' ? t('inventory.expired') : t('inventory.expiringSoon')}</Badge>}</span>; } },
             { key: 'loc', header: t('inventory.location'), hideOnMobile: true, cell: (r) => r.location ?? '—' },
             { key: 'x', header: '', cell: (r) => can('inventory.transact') && <IconButton size="sm" label={t('inventory.newMovement')} onClick={(e) => { e.stopPropagation(); setMoving(r); }}><ArrowLeftRight className="h-4 w-4" /></IconButton> },
