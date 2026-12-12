@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { fmtDateTime } from '@/lib/format';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -74,7 +75,7 @@ function Transactions({ open, late, manage }: { open: boolean; late: boolean; ma
       {open && manage && <p className="px-4 pb-2 text-xs text-ink-muted print:hidden">{t('ao.visa.pickHint')}</p>}
       <DataTable rows={q.data?.items} loading={q.isLoading} error={q.error} rowKey={(r) => r.id} rowClassName={(r) => clsx(r.late && 'bg-danger-50/50')} columns={[
         ...(open && manage ? [{ key: 'p', header: '', cell: (r: Txn) => <input type="checkbox" checked={!!pick[r.id]} onChange={(e) => setPick({ ...pick, [r.id]: e.target.checked ? r.remaining : 0 })} /> }] : []),
-        { key: 'd', header: t('ao.date'), cell: (r) => <>{new Date(r.date).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}<span className="block text-xs text-ink-muted">{t('ao.visa.age', { n: r.ageDays })}</span></> },
+        { key: 'd', header: t('ao.date'), cell: (r) => <>{fmtDateTime(r.date)}<span className="block text-xs text-ink-muted">{t('ao.visa.age', { n: r.ageDays })}</span></> },
         { key: 'r', header: t('ao.visa.ref'), cell: (r) => <span dir="ltr" className="font-mono text-xs">{r.posReference ?? '—'}</span> },
         { key: 'i', header: t('ao.visa.invoice'), cell: (r) => <>{r.invoiceNumber}<span className="block text-xs text-ink-muted">{r.patientName}</span></> },
         { key: 'a', header: t('acc.f.amount'), align: 'end', cell: (r) => <Money v={r.amount} /> },

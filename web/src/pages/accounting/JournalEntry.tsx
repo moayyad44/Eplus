@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApiMutation } from '@/lib/hooks';
-import { fmtDateTime } from '@/lib/format';
+import { fmtDateTime, fmtDay } from '@/lib/format';
 import { JTYPES, STATUS_TONE, amt, amt0, today, useAccounts } from '@/lib/accounting';
 import { Badge, Button, Card, CardHeader, ErrorState, Field, IconButton, Input, PageHeader, PageLoader, Select, useConfirm } from '@/components/ui';
 
@@ -205,7 +205,7 @@ function View({ entry: e }: { entry: Entry }) {
     <div>
       <PageHeader
         title={<span className="flex items-center gap-2"><span dir="ltr">{e.number}</span><Badge tone={STATUS_TONE[e.status]} dot={false}>{t(`acc.status.${e.status}`)}</Badge>{auto && <Badge tone="info" dot={false}>{t('acc.source.auto')}</Badge>}</span>}
-        subtitle={`${e.date} · ${t(`acc.jtype.${e.type}`)}`}
+        subtitle={`${fmtDay(e.date)} · ${t(`acc.jtype.${e.type}`)}`}
         actions={<>
           {e.status === 'DRAFT' && can('accounting.journal.approve') && <Button variant="success" icon={<CheckCircle2 className="h-4 w-4" />} loading={approve.isPending} onClick={() => approve.mutate(undefined)}>{t('acc.journal.approve')}</Button>}
           {canEdit && <Button variant="outline" icon={<Pencil className="h-4 w-4" />} onClick={() => nav(`/accounting/journal/${e.id}?edit=1`)}>{t('common.edit')}</Button>}

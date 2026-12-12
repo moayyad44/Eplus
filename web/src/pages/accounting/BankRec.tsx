@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { fmtDay } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
@@ -49,7 +50,7 @@ export default function BankRec() {
         </div>
         {book.data?.lastApproved && <p className="mt-2 text-xs text-ink-muted">{t('ao.br.last', { n: book.data.lastApproved.number, d: book.data.lastApproved.statementDate, b: amt0(book.data.lastApproved.statementBalance) })}</p>}
         {match.data && <p className="mt-2 text-sm">{t('ao.br.matched', { m: match.data.totals.matched, n: match.data.totals.notInBooks })}</p>}
-        {match.data && match.data.totals.notInBooks > 0 && <ul className="mt-1 text-xs text-warning-700">{match.data.rows.filter((r) => !r.lineId).map((r) => <li key={r.line}>{r.date} · {r.description} · {amt0(r.amount)} — {t('ao.br.notInBooks')}</li>)}</ul>}
+        {match.data && match.data.totals.notInBooks > 0 && <ul className="mt-1 text-xs text-warning-700">{match.data.rows.filter((r) => !r.lineId).map((r) => <li key={r.line}>{fmtDay(r.date)} · {r.description} · {amt0(r.amount)} — {t('ao.br.notInBooks')}</li>)}</ul>}
       </Card>
       {treasuryId && (book.isLoading ? <PageLoader /> : book.data && <>
         <Card padded={false} className="mb-4">

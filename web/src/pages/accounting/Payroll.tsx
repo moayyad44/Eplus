@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from 'react';
+import { fmtDay } from '@/lib/format';
 import { toast } from 'sonner';
 import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -147,7 +148,7 @@ function ItemsTable({ items, onWaive }: { items: SlipItem[]; onWaive?: (i: SlipI
       <thead><tr className="text-ink-muted"><th className="p-1 text-start">{t('ao.date')}</th><th className="p-1 text-start">{t('pol.pay.type')}</th><th className="p-1 text-start">{t('pol.a.overtime')}/{t('staff.late')}</th><th className="p-1 text-start">{t('common.status')}</th><th className="p-1 text-start">{t('ao.notes')}</th><th className="p-1 text-end">{t('acc.f.amount')}</th>{onWaive && <th />}</tr></thead>
       <tbody>{items.map((i) => (
         <tr key={i.id} className={`border-t border-line/60 ${i.waived ? 'opacity-60' : ''}`}>
-          <td className="p-1 tabular-nums" dir="ltr">{i.date}</td>
+          <td className="p-1 tabular-nums" dir="ltr">{fmtDay(i.date)}</td>
           <td className="p-1">{t(`pol.pay.kind.${i.kind}`)}</td>
           <td className="p-1">{i.minutes ? t('pol.pay.minutes', { m: i.minutes }) : Number(i.days) ? `${Number(i.days)} يوم` : '—'}</td>
           <td className="p-1"><Badge tone={i.waived ? 'primary' : ITEM_TONE[i.state] ?? 'neutral'} dot={false}>{t(`pol.pay.state.${i.waived ? 'WAIVED' : i.state}`)}</Badge>{i.waived && i.waiveReason && <span className="block text-[11px] text-ink-muted">{i.waiveReason}</span>}</td>
@@ -165,7 +166,7 @@ function WaiveForm({ runId, item, onClose }: { runId: string; item: SlipItem; on
   const [reason, setReason] = useState('');
   const save = useApiMutation(() => api.post(`/accounting/payroll/runs/${runId}/items/${item.id}/waive`, { waived: !item.waived, reason }), { invalidate: [['acc']], onSuccess: onClose });
   return (
-    <Dialog open size="sm" onClose={onClose} title={`${item.waived ? t('pol.pay.unwaive') : t('pol.pay.waive')}: ${t(`pol.pay.kind.${item.kind}`)} ${item.date}`} footer={<><Button variant="outline" onClick={onClose}>{t('common.cancel')}</Button><Button loading={save.isPending} disabled={reason.trim().length < 3} onClick={() => save.mutate(undefined)}>{t('common.save')}</Button></>}>
+    <Dialog open size="sm" onClose={onClose} title={`${item.waived ? t('pol.pay.unwaive') : t('pol.pay.waive')}: ${t(`pol.pay.kind.${item.kind}`)} ${fmtDay(item.date)}`} footer={<><Button variant="outline" onClick={onClose}>{t('common.cancel')}</Button><Button loading={save.isPending} disabled={reason.trim().length < 3} onClick={() => save.mutate(undefined)}>{t('common.save')}</Button></>}>
       <p className="mb-3 text-sm">{t('acc.f.amount')}: <b><Money v={item.amount} /></b></p>
       <Field label={t('pol.pay.waiveReason')} required><Input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
     </Dialog>

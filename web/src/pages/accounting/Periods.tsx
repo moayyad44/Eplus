@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fmtDay } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Lock, LockOpen, Plus } from 'lucide-react';
@@ -28,7 +29,7 @@ export default function Periods() {
       <div className="space-y-4">
         {q.data!.map((y) => (
           <Card key={y.id}>
-            <CardHeader title={<>{y.name} {y.status === 'CLOSED' && <Badge dot={false}>{t('ao.year.closed')}</Badge>}</>} subtitle={`${y.startDate} → ${y.endDate}`} actions={<>
+            <CardHeader title={<>{y.name} {y.status === 'CLOSED' && <Badge dot={false}>{t('ao.year.closed')}</Badge>}</>} subtitle={`${fmtDay(y.startDate)} → ${fmtDay(y.endDate)}`} actions={<>
               {y.status !== 'CLOSED' && can('accounting.periods.manage') && <Button size="sm" variant="outline" icon={<Lock className="h-3.5 w-3.5" />} onClick={async () => (await confirm({ message: t('ao.year.closeConfirm', { n: y.name }) })) && closeYear.mutate(y.id)}>{t('ao.year.close')}</Button>}
               {y.status === 'CLOSED' && can('accounting.periods.reopen') && <Button size="sm" variant="ghost" icon={<LockOpen className="h-3.5 w-3.5" />} onClick={async () => { const reason = await confirm({ message: t('ao.year.reopenConfirm', { n: y.name }), reason: { label: t('acc.periods.reopenReason'), required: true } }); if (reason) reopenYear.mutate({ id: y.id, reason }); }}>{t('ao.year.reopen')}</Button>}
             </>} />

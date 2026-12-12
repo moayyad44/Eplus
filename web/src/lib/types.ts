@@ -13,7 +13,7 @@ export interface Me {
     role: { id: string; key: string; name: string }; mustChangePassword: boolean; lastLoginAt: string | null;
   };
   permissions: string[];
-  clinic: { name: string; nameEn: string; logoKey: string | null; phone: string; address: string };
+  clinic: { name: string; nameEn: string; logoKey: string | null; phone: string; address: string; dateFormat?: 'DMY' | 'MDY' | 'YMD' };
   currency: { code: string; symbol: string; decimals: number };
 }
 

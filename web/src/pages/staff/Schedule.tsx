@@ -8,7 +8,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApiMutation } from '@/lib/hooks';
 import { useCatalog } from '@/lib/catalogs';
-import { addDays, fmtDate, fmtMonth, startOfWeek, ymd } from '@/lib/format';
+import { addDays, fmtDate, fmtDay, fmtMonth, startOfWeek, ymd } from '@/lib/format';
 import type { UserLite } from '@/lib/types';
 import { Button, Card, Checkbox, Dialog, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Select, useConfirm } from '@/components/ui';
 import { RecordDialog } from './Attendance';
@@ -117,7 +117,7 @@ export default function Schedule() {
                             <Fragment key={a.id}>
                               <button
                                 disabled={!can('shifts.manage')}
-                                onClick={async () => (await confirm({ message: `${t('staff.removeShift')}: ${a.user?.fullName ?? t('sx.vacant')} — ${a.shift.name} ${a.date.slice(0, 10)}`, danger: true })) && del.mutate(a.id)}
+                                onClick={async () => (await confirm({ message: `${t('staff.removeShift')}: ${a.user?.fullName ?? t('sx.vacant')} — ${a.shift.name} ${fmtDay(a.date)}`, danger: true })) && del.mutate(a.id)}
                                 className="mb-0.5 block w-full rounded-lg px-1.5 py-1 text-center font-semibold text-ink"
                                 style={{ background: `${a.shift.color ?? '#9dd6f4'}33`, borderInlineStart: `3px solid ${a.shift.color ?? '#6cc0ec'}` }}
                                 title={t('staff.removeShift')}

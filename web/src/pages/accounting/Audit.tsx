@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fmtDateTime } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, type Paged } from '@/lib/api';
@@ -21,7 +22,7 @@ export default function Audit() {
           <Input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value, page: 1 })} className="w-40" />
         </div>
         <DataTable rows={q.data?.items} loading={q.isLoading} error={q.error} rowKey={(r) => r.id} columns={[
-          { key: 'd', header: t('ao.date'), cell: (r) => <span className="text-xs" dir="ltr">{new Date(r.createdAt).toLocaleString('en-GB')}</span> },
+          { key: 'd', header: t('ao.date'), cell: (r) => <span className="text-xs" dir="ltr">{fmtDateTime(r.createdAt)}</span> },
           { key: 'u', header: t('ao.audit.user'), cell: (r) => r.userName },
           { key: 'a', header: t('ao.audit.action'), cell: (r) => <span className="font-mono text-xs" dir="ltr">{r.action}</span> },
           { key: 's', header: t('ao.audit.summary'), cell: (r) => <span className="text-sm">{r.summary}</span> },

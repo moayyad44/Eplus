@@ -16,9 +16,45 @@ export const qty = (v: unknown) => num(v).toLocaleString('en-US', { maximumFract
 
 const d = (v: string | Date) => (typeof v === 'string' ? new Date(v) : v);
 
-export const fmtDate = (v?: string | Date | null) => (v ? d(v).toLocaleDateString(locale(), { year: 'numeric', month: '2-digit', day: '2-digit' }) : '—');
-/** For @db.Date values (stored as UTC midnight). */
-export const fmtDay = (v?: string | null) => (v ? new Date(v).toLocaleDateString(locale(), { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }) : '—');
+/** The clinic's date pattern (Settings → Clinic): DMY = dd/mm/yyyy, MDY = mm/dd/yyyy, YMD = yyyy-mm-dd. Never the device's locale. */
+export type DateFormat = 'DMY' | 'MDY' | 'YMD';
+const readStored = (): DateFormat => {
+  try { const v = localStorage.getItem('dateFormat'); return v === 'MDY' || v === 'YMD' ? v : 'DMY'; } catch { return 'DMY'; }
+};
+let dateFormat: DateFormat = readStored();
+export const getDateFormat = () => dateFormat;
+export const setDateFormat = (f?: DateFormat | null) => {
+  const v: DateFormat = f === 'MDY' || f === 'YMD' ? f : 'DMY';
+  if (v === dateFormat) return;
+  dateFormat = v;
+  try { localStorage.setItem('dateFormat', v); } catch { /* private mode */ }
+};
+const p2 = (n: number | string) => String(n).padStart(2, '0');
+/** Day, month, year → text in the clinic's pattern. */
+export const joinDate = (y: number | string, m: number | string, day: number | string) =>
+  dateFormat === 'YMD' ? `${y}-${p2(m)}-${p2(day)}` : dateFormat === 'MDY' ? `${p2(m)}/${p2(day)}/${y}` : `${p2(day)}/${p2(m)}/${y}`;
+/** Month and year → text in the clinic's pattern (mm/yyyy or yyyy-mm). */
+export const joinMonth = (y: number | string, m: number | string) => (dateFormat === 'YMD' ? `${y}-${p2(m)}` : `${p2(m)}/${y}`);
+/** «YYYY-MM-DD» → day and month only (chart axes): dd/mm, mm/dd or mm-dd. */
+export const fmtShortDay = (v: string) => {
+  const m = /^\d{4}-(\d{2})-(\d{2})/.exec(v);
+  if (!m) return v;
+  return dateFormat === 'YMD' ? `${m[1]}-${m[2]}` : dateFormat === 'MDY' ? `${m[1]}/${m[2]}` : `${m[2]}/${m[1]}`;
+};
+/** Placeholder for typing a date, e.g. «يوم/شهر/سنة». */
+export const datePlaceholder = () => (dateFormat === 'YMD' ? 'yyyy-mm-dd' : dateFormat === 'MDY' ? 'mm/dd/yyyy' : 'dd/mm/yyyy');
+
+export const fmtDate = (v?: string | Date | null) => {
+  if (!v) return '—';
+  const x = d(v);
+  return Number.isNaN(x.getTime()) ? '—' : joinDate(x.getFullYear(), x.getMonth() + 1, x.getDate());
+};
+/** For @db.Date values (stored as UTC midnight), and plain «YYYY-MM-DD» strings. */
+export const fmtDay = (v?: string | null) => {
+  if (!v) return '—';
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
+  return m ? joinDate(m[1], m[2], m[3]) : fmtDate(v);
+};
 export const fmtTime = (v?: string | Date | null) => (v ? d(v).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : '—');
 export const fmtDateTime = (v?: string | Date | null) => (v ? `${fmtDate(v)} ${fmtTime(v)}` : '—');
 export const fmtWeekday = (v: string | Date) => d(v).toLocaleDateString(locale(), { weekday: 'long' });

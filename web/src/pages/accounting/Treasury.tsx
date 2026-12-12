@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fmtDay } from '@/lib/format';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -175,7 +176,7 @@ function Counts() {
       </div>} />
       <DataTable rows={q.data?.items} loading={q.isLoading} error={q.error} rowKey={(r) => r.id} columns={[
         { key: 'n', header: t('ao.number'), cell: (r) => <span className="font-mono text-xs" dir="ltr">{r.number}</span> },
-        { key: 'd', header: t('ao.date'), cell: (r) => <>{r.date}{r.isClose && <Badge className="ms-1" dot={false}>{t('ao.cc.close')}</Badge>}</> },
+        { key: 'd', header: t('ao.date'), cell: (r) => <>{fmtDay(r.date)}{r.isClose && <Badge className="ms-1" dot={false}>{t('ao.cc.close')}</Badge>}</> },
         { key: 't', header: t('ao.treasury'), cell: (r) => r.treasury },
         { key: 'c', header: t('ao.cc.counted'), align: 'end', cell: (r) => <Money v={r.counted} /> },
         { key: 'b', header: t('ao.cc.book'), align: 'end', cell: (r) => <Money v={r.book} /> },

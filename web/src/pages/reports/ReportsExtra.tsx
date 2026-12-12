@@ -6,7 +6,7 @@ import { Download, Printer } from 'lucide-react';
 import { api } from '@/lib/api';
 import { exportCsv } from '@/lib/export';
 import { useCatalog } from '@/lib/catalogs';
-import { fmtDate, fmtDateTime, money } from '@/lib/format';
+import { fmtDate, fmtDateTime, fmtShortDay, money } from '@/lib/format';
 import { Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, PageLoader, Segmented, Select, StatCard, type Range } from '@/components/ui';
 import { BarsChart, ShareBars } from '@/components/shared/charts';
 import { useDoctors } from '@/components/shared/VisitQueueForm';
@@ -97,7 +97,7 @@ export function CollectionsReport({ range }: { range: Range }) {
           <StatCard label={t('rx.netCollected')} value={money(d!.totals.payments - d!.totals.refunds)} tone="primary" />
           <StatCard label={t('rx.voidedPayments')} value={d!.totals.voided} tone={d!.totals.voided ? 'danger' : 'neutral'} />
         </div>
-        <Card><CardHeader title={t('rx.dailyCollection')} />{d!.byDay.length ? <BarsChart data={d!.byDay} x="day" series={[{ key: 'total', label: t('rx.netCollected') }]} xFormat={(s) => s.slice(5)} format={(v) => money(v, false)} /> : <EmptyState />}</Card>
+        <Card><CardHeader title={t('rx.dailyCollection')} />{d!.byDay.length ? <BarsChart data={d!.byDay} x="day" series={[{ key: 'total', label: t('rx.netCollected') }]} xFormat={fmtShortDay} format={(v) => money(v, false)} /> : <EmptyState />}</Card>
         <Card>
           <CardHeader title={t('rx.byDayMethod')} />
           <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-sm">
@@ -260,7 +260,7 @@ export function AppointmentsReport({ range }: { range: Range }) {
           <StatCard label={t('rx.cancelled')} value={d!.byStatus.CANCELLED ?? 0} tone="warning" />
         </div>
         <div className="grid gap-4 lg:grid-cols-3">
-          <Card className="lg:col-span-2"><CardHeader title={t('rx.apptByDay')} />{d!.byDay.length ? <BarsChart data={d!.byDay} x="day" series={[{ key: 'attended', label: t('rx.attended') }, { key: 'noShow', label: t('rx.noShow') }]} xFormat={(s) => s.slice(5)} /> : <EmptyState />}</Card>
+          <Card className="lg:col-span-2"><CardHeader title={t('rx.apptByDay')} />{d!.byDay.length ? <BarsChart data={d!.byDay} x="day" series={[{ key: 'attended', label: t('rx.attended') }, { key: 'noShow', label: t('rx.noShow') }]} xFormat={fmtShortDay} /> : <EmptyState />}</Card>
           <Card><CardHeader title={t('rx.byStatus')} /><ShareBars rows={Object.entries(d!.byStatus).map(([k, v]) => ({ label: t(`enum.AppointmentStatus.${k}`), value: v }))} format={String} /></Card>
         </div>
         <Card>

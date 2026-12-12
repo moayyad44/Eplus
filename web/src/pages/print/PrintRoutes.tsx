@@ -413,13 +413,13 @@ function MedicalReportForm({ r, doctorName }: { doctorName?: string; r: { title:
       {/* Patient & visit details, laid out like the invoice's info block. */}
       <div className="mb-6 grid grid-cols-2 gap-x-6 gap-y-1 text-[13px]">
         <EnRow k="Patient Name" v={<span dir="auto">{r.patient.fullName}</span>} />
-        <EnRow k="Date" v={new Date(r.createdAt).toLocaleDateString('en-GB')} />
+        <EnRow k="Date" v={fmtDate(r.createdAt)} />
         <EnRow k="File No." v={r.patient.fileNumber} />
         <EnRow k="Visit No." v={r.visit?.visitNumber} />
         <EnRow k="Age" v={r.patient.age ?? undefined} />
         <EnRow k="Gender" v={r.patient.gender === 'FEMALE' ? 'Female' : 'Male'} />
         <EnRow k="National ID" v={r.patient.nationalId} />
-        <EnRow k="Visit Date" v={r.visit ? new Date(r.visit.arrivedAt).toLocaleDateString('en-GB') : undefined} />
+        <EnRow k="Visit Date" v={r.visit ? fmtDate(r.visit.arrivedAt) : undefined} />
       </div>
       {lines.filter(([, v]) => v.trim()).map(([label, v]) => (
         <p key={label} className="mb-4 whitespace-pre-wrap">{label} <b dir="auto">{v}</b></p>

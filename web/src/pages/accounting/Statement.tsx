@@ -1,4 +1,5 @@
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { fmtDay } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Printer } from 'lucide-react';
@@ -61,7 +62,7 @@ export default function Statement() {
                 <tr className="border-b border-line bg-surface-subtle font-semibold"><td colSpan={s.account.isGroup ? 6 : 5} className="p-2">{t('acc.f.opening')}</td><td className="p-2 text-end tabular-nums" dir="ltr">{amt0(s.opening)}</td></tr>
                 {s.rows.map((r) => (
                   <tr key={r.id} className="cursor-pointer border-b border-line/70 hover:bg-primary-50/40" onClick={() => nav(`/accounting/journal/${r.entryId}`)} title={t('acc.statement.openEntry')}>
-                    <td className="p-2 tabular-nums">{r.date}</td><td className="p-2 font-mono text-xs" dir="ltr">{r.number}</td>
+                    <td className="p-2 tabular-nums">{fmtDay(r.date)}</td><td className="p-2 font-mono text-xs" dir="ltr">{r.number}</td>
                     <td className="p-2">{r.description}{(r.note || r.reference || r.party) && <span className="block text-xs text-ink-muted">{[r.note, r.reference, r.party].filter(Boolean).join(' · ')}</span>}</td>
                     {s.account.isGroup && <td className="p-2 text-xs">{r.account}</td>}
                     <td className="p-2 text-end tabular-nums" dir="ltr">{amt(r.debit)}</td><td className="p-2 text-end tabular-nums" dir="ltr">{amt(r.credit)}</td>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { fmtDateTime, fmtDay } from '@/lib/format';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -182,7 +183,7 @@ export function VoucherView() {
         </div>
         <div className="my-5 flex items-center justify-between">
           <p className={clsx('rounded-xl px-4 py-1.5 text-lg font-extrabold', receipt ? 'bg-success-50 text-success-700' : 'bg-danger-50 text-danger-700')}>{t(`ao.v.kinds.${v.kind}`)}</p>
-          <div className="text-end text-sm"><p>{t('ao.number')}: <b dir="ltr">{v.number}</b></p><p>{t('ao.date')}: <b>{v.date}</b></p></div>
+          <div className="text-end text-sm"><p>{t('ao.number')}: <b dir="ltr">{v.number}</b></p><p>{t('ao.date')}: <b>{fmtDay(v.date)}</b></p></div>
         </div>
         {!active && <p className="mb-4 rounded-xl bg-danger-50 px-3 py-2 text-center font-bold text-danger-700">{t('ao.v.cancelledStamp')} {v.cancelReason && `— ${v.cancelReason}`}</p>}
         <dl className="space-y-3 text-sm">
@@ -195,7 +196,7 @@ export function VoucherView() {
             <div className="border-b border-dotted border-line pb-2">
               <table className="w-full text-xs">
                 <thead><tr className="text-ink-muted"><th className="p-1 text-start">#</th><th className="p-1 text-start">{t('ao.ch.number')}</th><th className="p-1 text-start">{t('ao.ch.bank')}</th><th className="p-1 text-start">{t('ao.ch.dueDate')}</th><th className="p-1 text-end">{t('acc.f.amount')}</th></tr></thead>
-                <tbody>{v.cheques.map((c, i) => <tr key={c.id} className="border-t border-line/60"><td className="p-1">{i + 1}</td><td className="p-1" dir="ltr">{c.number}</td><td className="p-1">{c.bankName}</td><td className="p-1">{c.dueDate.slice(0, 10)}</td><td className="p-1 text-end"><Money v={c.amount} /></td></tr>)}</tbody>
+                <tbody>{v.cheques.map((c, i) => <tr key={c.id} className="border-t border-line/60"><td className="p-1">{i + 1}</td><td className="p-1" dir="ltr">{c.number}</td><td className="p-1">{c.bankName}</td><td className="p-1">{fmtDay(c.dueDate)}</td><td className="p-1 text-end"><Money v={c.amount} /></td></tr>)}</tbody>
               </table>
             </div>
           )}
@@ -214,7 +215,7 @@ export function VoucherView() {
           <CardHeader title={t('acc.journal.history')} />
           <ul className="space-y-2 text-sm">{v.revisions.map((r) => (
             <li key={r.id} className="rounded-xl border border-line px-3 py-2">
-              <p><b>{t(`ao.revAct.${r.action}`, { defaultValue: r.action })}</b> · {new Date(r.createdAt).toLocaleString('en-GB')} · {r.user}</p>
+              <p><b>{t(`ao.revAct.${r.action}`, { defaultValue: r.action })}</b> · {fmtDateTime(r.createdAt)} · {r.user}</p>
               {r.reason && <p className="text-xs text-ink-muted">{t('ao.reason')}: {r.reason}</p>}
               {r.changes?.map((c) => <p key={c.field} className="text-xs">{t(`ao.vf.${c.field}`, { defaultValue: c.field })}: <span className="text-danger-700 line-through">{String(c.from ?? '—')}</span> ← <span className="text-success-700">{String(c.to ?? '—')}</span></p>)}
             </li>

@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { api, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApiMutation } from '@/lib/hooks';
-import { money, num } from '@/lib/format';
+import { joinDate, money, num, setDateFormat, type DateFormat } from '@/lib/format';
 import type { Service } from '@/lib/types';
 import type { InvoiceTemplate } from '@/lib/billing';
 import { Badge, Button, Card, CardHeader, Checkbox, Dialog, Field, IconButton, Input, PageHeader, PageLoader, Select, Tabs, Textarea, useConfirm } from '@/components/ui';
@@ -135,8 +135,36 @@ function ClinicTab() {
           )}
         </div>
       </Card>
+      <DateFormatCard />
       <KeyValueForm settingKey="clinic" ns="clinic" fields={[['name', 'text'], ['nameEn', 'text'], ['phone', 'text'], ['email', 'text'], ['website', 'text'], ['taxNumber', 'text'], ['address', 'textarea'], ['workingHours', 'textarea'], ['reportFooter', 'textarea']]} />
     </div>
+  );
+}
+
+/** How dates are shown and typed across the whole system (instead of each computer's own setting). */
+function DateFormatCard() {
+  const { t } = useTranslation();
+  const { can, refresh } = useAuth();
+  const s = useSettings();
+  const stored = ((s.data?.clinic as { dateFormat?: DateFormat } | undefined)?.dateFormat) ?? 'DMY';
+  const [f, setF] = useState<DateFormat>(stored);
+  useEffect(() => setF(stored), [stored]);
+  const save = useApiMutation(() => api.put('/settings/clinic', { dateFormat: f }), { invalidate: [['settings']], onSuccess: () => { setDateFormat(f); refresh(); } });
+  const now = new Date();
+  const sample = (x: DateFormat) => { setDateFormat(x); const r = joinDate(now.getFullYear(), now.getMonth() + 1, now.getDate()); setDateFormat(stored); return r; };
+  const editable = can('settings.manage');
+  return (
+    <Card>
+      <CardHeader title={t('settings.clinic.dateFormat')} subtitle={t('settings.clinic.dateFormatHint')} />
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label={t('settings.clinic.dateFormat')} className="w-64">
+          <Select value={f} disabled={!editable} onChange={(e) => setF(e.target.value as DateFormat)}>
+            {(['DMY', 'MDY', 'YMD'] as const).map((x) => <option key={x} value={x}>{t(`settings.clinic.df.${x}`)} — {sample(x)}</option>)}
+          </Select>
+        </Field>
+        {editable && <Button loading={save.isPending} disabled={f === stored} onClick={() => save.mutate(undefined)}>{t('common.saveChanges')}</Button>}
+      </div>
+    </Card>
   );
 }
 

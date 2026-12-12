@@ -14,6 +14,8 @@ export const settingSchemas = {
     workingHours: z.string().max(300).default(''),
     taxNumber: z.string().max(60).default(''),
     reportFooter: z.string().max(500).default(''),
+    /** How dates are shown and typed everywhere: DMY = dd/mm/yyyy, MDY = mm/dd/yyyy, YMD = yyyy-mm-dd. */
+    dateFormat: z.enum(['DMY', 'MDY', 'YMD']).default('DMY'),
   }),
   financial: z.object({
     currency: z.string().min(1).max(10).default('JOD'),

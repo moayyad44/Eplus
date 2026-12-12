@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ShieldAlert } from 'lucide-react';
 import { useAuth } from './lib/auth';
-import { setCurrency } from './lib/format';
+import { setCurrency, setDateFormat } from './lib/format';
 import { AppLayout } from './components/layout/AppLayout';
 import { EmptyState, PageLoader } from './components/ui';
 import Login from './pages/Login';
@@ -130,6 +130,7 @@ function NotFound() {
 export default function App() {
   const { me } = useAuth();
   const { i18n } = useTranslation();
+  if (me) setDateFormat(me.clinic.dateFormat); // before children render, so every date uses it
   useEffect(() => {
     if (me) setCurrency(me.currency);
   }, [me]);

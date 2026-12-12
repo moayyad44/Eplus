@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fmtDay } from '@/lib/format';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -70,7 +71,7 @@ function List({ dir, alert }: { dir: 'IN' | 'OUT'; alert: string }) {
         ...(dir === 'IN' && manage ? [{ key: 'sel', header: '', cell: (r: Cheque) => ['RECEIVED', 'IN_SAFE', 'READY'].includes(r.status) && <input type="checkbox" checked={sel.has(r.id)} onChange={(e) => { const s = new Set(sel); e.target.checked ? s.add(r.id) : s.delete(r.id); setSel(s); }} /> }] : []),
         { key: 'n', header: t('ao.ch.number'), cell: (r) => <button type="button" className="text-start" onClick={() => setOpen(r.id)}><b dir="ltr">{r.number}</b><span className="block text-xs text-ink-muted">{r.bankName}</span></button> },
         { key: 'p', header: dir === 'IN' ? t('ao.ch.drawer') : t('ao.ch.payee'), cell: (r) => <>{r.counterparty}{r.reason && <span className="block text-xs text-ink-muted">{r.reason}</span>}</> },
-        { key: 'd', header: t('ao.ch.dueDate'), cell: (r) => <span className={clsx(late(r) && 'font-bold text-danger-700')}>{r.dueDate}</span> },
+        { key: 'd', header: t('ao.ch.dueDate'), cell: (r) => <span className={clsx(late(r) && 'font-bold text-danger-700')}>{fmtDay(r.dueDate)}</span> },
         { key: 'a', header: t('acc.f.amount'), align: 'end', cell: (r) => <Money v={r.amount} /> },
         { key: 's', header: t('acc.f.status'), cell: (r) => <Badge tone={TONE[r.status]} dot={false}>{t(`ao.ch.st.${r.status}`)}</Badge> },
         ...(manage ? [{ key: 'x', header: '', cell: (r: Cheque) => r.next.length > 0 && <Select className="!h-8 w-36 text-xs" value="" onChange={(e) => e.target.value && setMove({ c: r, to: e.target.value })}><option value="">{t('ao.ch.changeStatus')}</option>{r.next.map((s) => <option key={s} value={s}>{t(`ao.ch.st.${s}`)}</option>)}</Select> }] : []),
@@ -131,14 +132,14 @@ function ChequeDetail({ id, onClose }: { id: string; onClose: () => void }) {
       {!c ? <PageLoader /> : <>
         <div className="grid gap-2 text-sm sm:grid-cols-2">
           <p>{t('ao.ch.ref')}: <b dir="ltr">{c.ref}</b></p><p>{t('acc.f.amount')}: <b><Money v={c.amount} /></b></p>
-          <p>{c.direction === 'IN' ? t('ao.ch.drawer') : t('ao.ch.payee')}: <b>{c.counterparty}</b></p><p>{t('ao.ch.dueDate')}: <b>{c.dueDate}</b></p>
+          <p>{c.direction === 'IN' ? t('ao.ch.drawer') : t('ao.ch.payee')}: <b>{c.counterparty}</b></p><p>{t('ao.ch.dueDate')}: <b>{fmtDay(c.dueDate)}</b></p>
           <p>{t('acc.f.status')}: <Badge tone={TONE[c.status]} dot={false}>{t(`ao.ch.st.${c.status}`)}</Badge></p>
           {c.voucher && <p>{t('ao.ch.voucher')}: <Link className="text-primary-700" to={`/accounting/vouchers/${c.voucher.id}`}>{c.voucher.number}</Link></p>}
           {Number(c.fees) > 0 && <p>{t('ao.ch.bounceFee')}: <Money v={c.fees} /></p>}
         </div>
         <ol className="mt-4 space-y-2 border-s-2 border-primary-100 ps-4 text-sm">{c.events.map((e) => (
           <li key={e.id}>
-            <p><b>{e.fromStatus ? `${t(`ao.ch.st.${e.fromStatus}`)} ← ` : ''}{t(`ao.ch.st.${e.toStatus}`)}</b> · {e.date} · {e.user}</p>
+            <p><b>{e.fromStatus ? `${t(`ao.ch.st.${e.fromStatus}`)} ← ` : ''}{t(`ao.ch.st.${e.toStatus}`)}</b> · {fmtDay(e.date)} · {e.user}</p>
             {e.note && <p className="text-xs text-ink-muted">{e.note}</p>}
             {e.entry && <Link className="text-xs text-primary-700" to={`/accounting/journal/${e.entry.id}`}>{t('ao.v.entry', { n: e.entry.number })}</Link>}
           </li>
@@ -207,7 +208,7 @@ function CountForm({ onClose }: { onClose: () => void }) {
         <table className="w-full text-sm"><tbody>{all.map((c) => (
           <tr key={c.id} className={clsx('border-b border-line/60', res[c.id] === 'MISSING' && 'bg-danger-50')}>
             <td className="p-1.5"><b dir="ltr">{c.number}</b> <span className="text-xs text-ink-muted">{c.bankName} · {c.drawer}</span></td>
-            <td className="p-1.5"><Money v={c.amount} /></td><td className="p-1.5 text-xs">{c.dueDate}</td>
+            <td className="p-1.5"><Money v={c.amount} /></td><td className="p-1.5 text-xs">{fmtDay(c.dueDate)}</td>
             <td className="p-1.5"><Select className="!h-8 w-28 text-xs" value={res[c.id] ?? 'FOUND'} onChange={(e) => setRes({ ...res, [c.id]: e.target.value as 'FOUND' })}><option value="FOUND">{t('ao.ch.isFound')}</option><option value="MISSING">{t('ao.ch.isMissing')}</option></Select></td>
           </tr>
         ))}</tbody></table>

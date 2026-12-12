@@ -257,7 +257,7 @@ function Penalties() {
           { key: 'd', header: t('ec.s.penaltyDiscount'), cell: (r) => <CoinAmount value={r.discount} /> },
           { key: 'l', header: t('ec.penalty.uses'), cell: (r) => `${r.usesLeft} / ${r.usesTotal}` },
           { key: 'c', header: t('ec.penalty.coins'), cell: (r) => r.coinsEarned },
-          { key: 'w', header: t('ec.col.source'), cell: (r) => <span className="text-xs">{r.windowShifts.map((w) => `${w.date} ${w.start}–${w.end}`).join(' · ')}</span> },
+          { key: 'w', header: t('ec.col.source'), cell: (r) => <span className="text-xs">{r.windowShifts.map((w) => `${fmtDay(w.date)} ${w.start}–${w.end}`).join(' · ')}</span> },
           { key: 't', header: t('ec.col.date'), hideOnMobile: true, cell: (r) => <bdi className="text-xs">{fmtDateTime(r.triggeredAt)}</bdi> },
         ]} />
     </Card>

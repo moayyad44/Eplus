@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fmtDay } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Calculator, PackagePlus } from 'lucide-react';
@@ -43,7 +44,7 @@ export default function Assets() {
           { key: 'k', header: t('ao.as.cost'), align: 'end', cell: (r) => <Money v={r.cost} /> },
           { key: 'a', header: t('ao.as.accumulated'), align: 'end', cell: (r) => <Money v={r.accumulated} /> },
           { key: 'b', header: t('ao.as.book'), align: 'end', cell: (r) => <b><Money v={r.bookValue} /></b> },
-          { key: 's', header: t('acc.f.status'), cell: (r) => <Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'} dot={false}>{t(`ao.as.st.${r.status}`)}{r.disposedAt && ` ${r.disposedAt}`}</Badge> },
+          { key: 's', header: t('acc.f.status'), cell: (r) => <Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'} dot={false}>{t(`ao.as.st.${r.status}`)}{r.disposedAt && ` ${fmtDay(r.disposedAt)}`}</Badge> },
           { key: 'x', header: '', cell: (r) => manage && r.status === 'ACTIVE' && <Button size="sm" variant="ghost" onClick={() => setDispose(r)}>{t('ao.as.dispose')}</Button> },
         ]} />
       </Card>

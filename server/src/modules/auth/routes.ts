@@ -58,7 +58,7 @@ export async function loadMe(userId: string) {
       lastLoginAt: user.lastLoginAt,
     },
     permissions: [...effectivePermissions(user.role, user.permissionOverrides)],
-    clinic: { name: clinic.name, nameEn: clinic.nameEn, logoKey: clinic.logoKey, phone: clinic.phone, address: clinic.address },
+    clinic: { name: clinic.name, nameEn: clinic.nameEn, logoKey: clinic.logoKey, phone: clinic.phone, address: clinic.address, dateFormat: clinic.dateFormat },
     currency: { code: financial.currency, symbol: financial.currencySymbol, decimals: financial.decimals },
   };
 }

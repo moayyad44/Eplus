@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Banknote, BadgePercent, CreditCard, Printer, ReceiptText, RotateCcw, ShieldCheck, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 import { api } from '@/lib/api';
-import { money } from '@/lib/format';
+import { fmtShortDay, money } from '@/lib/format';
 import { Card, CardHeader, DateRangePicker, EmptyState, ErrorState, Button, PageHeader, PageLoader, StatCard, presetRange } from '@/components/ui';
 import { BarsChart, ShareBars } from '@/components/shared/charts';
 
@@ -47,7 +47,7 @@ export default function Cashier() {
             </Card>
             <Card>
               <CardHeader title={t('billing.daily')} />
-              {s.daily.length ? <BarsChart data={s.daily} x="day" series={[{ key: 'collected', label: t('billing.collected') }]} format={(v) => money(v, false)} xFormat={(d) => d.slice(5)} /> : <EmptyState />}
+              {s.daily.length ? <BarsChart data={s.daily} x="day" series={[{ key: 'collected', label: t('billing.collected') }]} format={(v) => money(v, false)} xFormat={fmtShortDay} /> : <EmptyState />}
             </Card>
           </div>
         </div>

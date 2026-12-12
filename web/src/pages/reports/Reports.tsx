@@ -5,7 +5,7 @@ import { Download, Printer } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { exportCsv } from '@/lib/export';
-import { fmtDate, fmtDateTime, fmtDay, money, num, qty } from '@/lib/format';
+import { fmtDate, fmtDateTime, fmtDay, fmtShortDay, money, num, qty } from '@/lib/format';
 import clsx from 'clsx';
 import { Badge, Button, Card, CardHeader, DataTable, DateRangePicker, EmptyState, ErrorState, PageHeader, PageLoader, SearchInput, Select, StatCard, presetRange, type Range } from '@/components/ui';
 import { InvoiceDetailsReport } from './InvoiceDetails';
@@ -117,7 +117,7 @@ function PatientsReport({ range }: { range: Range }) {
             <StatCard label={t('reports.registered')} value={d.summary.newPatientsRegistered} tone="neutral" />
           </div>
           <div className="grid gap-4 lg:grid-cols-3">
-            <Card className="lg:col-span-2"><CardHeader title={t('reports.byDay')} />{d.byDay.length ? <BarsChart data={d.byDay} x="day" series={[{ key: 'count', label: t('reports.visits') }]} xFormat={(s) => s.slice(5)} /> : <EmptyState />}</Card>
+            <Card className="lg:col-span-2"><CardHeader title={t('reports.byDay')} />{d.byDay.length ? <BarsChart data={d.byDay} x="day" series={[{ key: 'count', label: t('reports.visits') }]} xFormat={fmtShortDay} /> : <EmptyState />}</Card>
             <Card>
               <CardHeader title={t('reports.byGender')} />
               <ShareBars rows={Object.entries(d.byGender).map(([k, v]) => ({ label: t(`enum.Gender.${k}`), value: v }))} format={String} />

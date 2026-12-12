@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, CalendarClock, ClipboardList, FileClock, FlaskConical, PackageX, TrendingDown, TrendingUp, UserPlus, Users, Wallet } from 'lucide-react';
 import { api } from '@/lib/api';
-import { fmtDateTime, fmtTime, money, qty } from '@/lib/format';
+import { fmtDateTime, fmtShortDay, fmtTime, money, qty } from '@/lib/format';
 import { Badge, Card, CardHeader, EmptyState, ErrorState, PageHeader, PageLoader, StatCard } from '@/components/ui';
 import { BarsChart, ShareBars } from '@/components/shared/charts';
 import type { FinanceSummary } from '../billing/Cashier';
@@ -45,7 +45,7 @@ export default function Dashboard() {
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader title={t('dashboard.revenue14')} />
-          <BarsChart data={d.series} x="day" series={[{ key: 'revenue', label: t('billing.collected') }, { key: 'expenses', label: t('billing.expenses') }]} format={(v) => money(v, false)} xFormat={(s) => s.slice(5)} />
+          <BarsChart data={d.series} x="day" series={[{ key: 'revenue', label: t('billing.collected') }, { key: 'expenses', label: t('billing.expenses') }]} format={(v) => money(v, false)} xFormat={fmtShortDay} />
         </Card>
         <Card>
           <CardHeader title={t('dashboard.byMethod')} />
@@ -53,7 +53,7 @@ export default function Dashboard() {
         </Card>
         <Card className="xl:col-span-2">
           <CardHeader title={t('dashboard.visits14')} />
-          <BarsChart data={d.series} x="day" series={[{ key: 'visits', label: t('dashboard.visitsToday') }]} xFormat={(s) => s.slice(5)} height={200} />
+          <BarsChart data={d.series} x="day" series={[{ key: 'visits', label: t('dashboard.visitsToday') }]} xFormat={fmtShortDay} height={200} />
         </Card>
         <Card>
           <CardHeader title={t('dashboard.doctorsOnShift')} />

@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePagedList } from '@/lib/hooks';
 import { exportCsv } from '@/lib/export';
-import { fmtDateTime } from '@/lib/format';
+import { fmtDateTime, fmtDay } from '@/lib/format';
 import { JTYPES, STATUS_TONE, amt0, useAccounts } from '@/lib/accounting';
 import { Badge, Button, Card, Checkbox, DataTable, Input, PageHeader, Pagination, SearchInput, Select } from '@/components/ui';
 
@@ -60,7 +60,7 @@ export default function Journal() {
           rowClassName={(r) => (r.status === 'DELETED' ? 'opacity-50 line-through' : undefined)}
           columns={[
             { key: 'n', header: t('acc.f.number'), cell: (r) => <span className="font-mono text-xs font-semibold" dir="ltr">{r.number}</span> },
-            { key: 'd', header: t('acc.f.date'), cell: (r) => <span className="tabular-nums">{r.date}</span> },
+            { key: 'd', header: t('acc.f.date'), cell: (r) => <span className="tabular-nums">{fmtDay(r.date)}</span> },
             { key: 't', header: t('acc.f.jtype'), hideOnMobile: true, cell: (r) => <span className="text-xs">{t(`acc.jtype.${r.type}`)}</span> },
             { key: 's', header: t('acc.f.statement'), cell: (r) => <span>{r.description}{r.reference && <span className="block text-xs text-ink-muted">{r.reference}</span>}</span> },
             { key: 'a', header: t('acc.f.amount'), align: 'end', cell: (r) => <b className="tabular-nums" dir="ltr">{amt0(r.totalDebit)}</b> },
