@@ -119,6 +119,14 @@ describe('Visa box', () => {
     expect([net(e, acc.VISA_FEES), net(e, acc.VISA_CLEARING)]).toEqual([0.5, -gross]);
     const [u1, u2] = await Promise.all([prisma.visaTransaction.findUniqueOrThrow({ where: { id: t1.id } }), prisma.visaTransaction.findUniqueOrThrow({ where: { id: t2.id } })]);
     expect([u1.status, u2.status, n(u2.settled)]).toEqual(['SETTLED', 'PARTIAL', 5]);
+    // corrected afterwards: the fee was forgotten and the reference was wrong — the entry and the bank follow
+    const ed = await admin.put(`/api/accounting/visa/settlements/${s.body.id}`, { date: `${Y}-04-12`, treasuryId: bank.id, fee: 1.25, reference: 'BATCH-78' });
+    expect(ed.status, JSON.stringify(ed.body)).toBe(200);
+    expect([n(ed.body.fee), n(ed.body.net), ed.body.reference]).toEqual([1.25, Number((gross - 1.25).toFixed(3)), 'BATCH-78']);
+    const e2 = await entryOf(`visa-settlement:${s.body.id}`);
+    expect([net(e2, acc.VISA_FEES), net(e2, acc.VISA_CLEARING), e2!.date.toISOString().slice(0, 10)]).toEqual([1.25, -gross, `${Y}-04-12`]);
+    expect(await bal(bank.id)).toBe(Number((k0 + gross - 1.25).toFixed(3)));
+    expect((await admin.put(`/api/accounting/visa/settlements/${s.body.id}`, { date: `${Y}-04-12`, treasuryId: bank.id, fee: gross })).status).toBe(400);
     expect((await admin.post(`/api/accounting/visa/settlements/${s.body.id}/cancel`, { reason: 'خطأ' })).status).toBe(200);
     expect((await prisma.visaTransaction.findUniqueOrThrow({ where: { id: t1.id } })).status).toBe('PENDING');
     expect(await bal(bank.id)).toBe(k0);

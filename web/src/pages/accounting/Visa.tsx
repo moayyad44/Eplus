@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { fmtDateTime } from '@/lib/format';
+import { fmtDateTime, fmtDay } from '@/lib/format';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -90,13 +90,16 @@ function Transactions({ open, late, manage }: { open: boolean; late: boolean; ma
   );
 }
 
-function SettleForm({ lines, gross, onClose }: { lines: { transactionId: string; amount: number }[]; gross: number; onClose: (done?: boolean) => void }) {
+function SettleForm({ lines, gross, onClose, edit }: { lines: { transactionId: string; amount: number }[]; gross: number; onClose: (done?: boolean) => void; edit?: Settlement }) {
   const { t } = useTranslation();
-  const [v, setV] = useState({ date: today(), treasuryId: '', fee: '', reference: '', notes: '', net: '' });
+  const [v, setV] = useState(edit
+    ? { date: edit.date, treasuryId: edit.treasuryId, fee: String(Number(edit.fee)), reference: edit.reference ?? '', notes: edit.notes ?? '', net: '' }
+    : { date: today(), treasuryId: '', fee: '', reference: '', notes: '', net: '' });
   const fee = v.net !== '' ? Math.round((gross - Number(v.net)) * 1000) / 1000 : Number(v.fee || 0);
-  const save = useApiMutation(() => api.post('/accounting/visa/settlements', { date: v.date, treasuryId: v.treasuryId, fee, reference: v.reference || null, notes: v.notes || null, lines }), { invalidate: [['acc']], onSuccess: () => onClose(true) });
+  const body = { date: v.date, treasuryId: v.treasuryId, fee, reference: v.reference || null, notes: v.notes || null };
+  const save = useApiMutation(() => (edit ? api.put(`/accounting/visa/settlements/${edit.id}`, body) : api.post('/accounting/visa/settlements', { ...body, lines })), { invalidate: [['acc']], onSuccess: () => onClose(true) });
   return (
-    <Dialog open onClose={() => onClose()} title={t('ao.visa.settle')} footer={<><Button variant="outline" onClick={() => onClose()}>{t('common.cancel')}</Button><Button disabled={!v.treasuryId} loading={save.isPending} onClick={() => save.mutate(undefined)}>{t('common.save')}</Button></>}>
+    <Dialog open onClose={() => onClose()} title={edit ? t('ao.visa.editSettlement', { n: edit.number }) : t('ao.visa.settle')} footer={<><Button variant="outline" onClick={() => onClose()}>{t('common.cancel')}</Button><Button disabled={!v.treasuryId} loading={save.isPending} onClick={() => save.mutate(undefined)}>{t('common.save')}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t('ao.visa.gross')}><Input disabled dir="ltr" value={amt0(gross)} /></Field>
         <Field label={t('ao.date')}><Input type="date" value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} /></Field>
@@ -106,32 +109,35 @@ function SettleForm({ lines, gross, onClose }: { lines: { transactionId: string;
         <Field label={t('acc.f.reference')}><Input value={v.reference} onChange={(e) => setV({ ...v, reference: e.target.value })} /></Field>
         <Field label={t('ao.notes')}><Input value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} /></Field>
       </div>
+      {edit && <p className="mt-3 text-xs text-ink-muted">{t('ao.visa.editHint')}</p>}
       <p className="mt-3 rounded-xl bg-surface-subtle px-3 py-2 text-sm">{t('ao.visa.entryPreview', { net: amt0(gross - fee), fee: amt0(fee), gross: amt0(gross) })}</p>
     </Dialog>
   );
 }
 
-interface Settlement { id: string; number: string; date: string; treasury: string; gross: string; fee: string; net: string; reference: string | null; notes: string | null; status: string; _count: { lines: number } }
+interface Settlement { id: string; number: string; date: string; treasury: string; treasuryId: string; gross: string; fee: string; net: string; reference: string | null; notes: string | null; status: string; _count: { lines: number } }
 function Settlements({ manage }: { manage: boolean }) {
   const { t } = useTranslation();
   const confirm = useConfirm();
   const [page, setPage] = useState(1);
   const q = useQuery({ queryKey: ['acc', 'visa-settlements', page], queryFn: () => api.get<Paged<Settlement>>('/accounting/visa/settlements', { page }) });
+  const [editing, setEditing] = useState<Settlement | null>(null);
   const cancel = useApiMutation((v: { id: string; reason: string }) => api.post(`/accounting/visa/settlements/${v.id}/cancel`, { reason: v.reason }), { invalidate: [['acc']] });
   return (
     <Card padded={false}>
       <DataTable rows={q.data?.items} loading={q.isLoading} error={q.error} rowKey={(r) => r.id} rowClassName={(r) => clsx(r.status === 'CANCELLED' && 'opacity-50')} columns={[
         { key: 'n', header: t('ao.number'), cell: (r) => <span className="font-mono text-xs" dir="ltr">{r.number}</span> },
-        { key: 'd', header: t('ao.date'), cell: (r) => r.date },
+        { key: 'd', header: t('ao.date'), cell: (r) => fmtDay(r.date) },
         { key: 'b', header: t('ao.visa.bank'), cell: (r) => r.treasury },
         { key: 'c', header: t('ao.visa.count'), align: 'center', cell: (r) => r._count.lines },
         { key: 'g', header: t('ao.visa.gross'), align: 'end', cell: (r) => <Money v={r.gross} /> },
         { key: 'f', header: t('ao.fee'), align: 'end', cell: (r) => <Money v={r.fee} /> },
         { key: 'net', header: t('ao.visa.net'), align: 'end', cell: (r) => <b><Money v={r.net} /></b> },
         { key: 'r', header: t('acc.f.reference'), hideOnMobile: true, cell: (r) => <span className="text-xs">{r.reference}{r.notes && <span className="block text-ink-muted">{r.notes}</span>}</span> },
-        { key: 'x', header: '', cell: (r) => manage && r.status === 'ACTIVE' && <Button size="sm" variant="ghost" onClick={async () => { const reason = await confirm({ message: t('ao.cancelConfirm', { n: r.number }), danger: true, reason: { label: t('ao.reason'), required: false } }); if (reason !== false) cancel.mutate({ id: r.id, reason: reason || '' }); }}>{t('ao.cancel')}</Button> },
+        { key: 'x', header: '', cell: (r) => manage && r.status === 'ACTIVE' && <div className="flex gap-1"><Button size="sm" variant="ghost" onClick={() => setEditing(r)}>{t('common.edit')}</Button><Button size="sm" variant="ghost" onClick={async () => { const reason = await confirm({ message: t('ao.cancelConfirm', { n: r.number }), danger: true, reason: { label: t('ao.reason'), required: false } }); if (reason !== false) cancel.mutate({ id: r.id, reason: reason || '' }); }}>{t('ao.cancel')}</Button></div> },
       ]} />
       {q.data && <Pagination page={q.data.page} pageCount={q.data.pageCount} total={q.data.total} pageSize={q.data.pageSize} onPage={setPage} />}
+      {editing && <SettleForm edit={editing} lines={[]} gross={Number(editing.gross)} onClose={() => setEditing(null)} />}
     </Card>
   );
 }

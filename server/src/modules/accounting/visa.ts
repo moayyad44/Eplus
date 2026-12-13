@@ -151,6 +151,32 @@ visaRouter.post('/visa/settlements', requirePerm('accounting.visa.manage'), ah(a
   res.status(201).json(s);
 }));
 
+/**
+ * Correct a settlement: date, bank, fee (or the net that reached the bank), reference, notes. Its entry follows.
+ * The covered payments stay as they are: to change them, cancel the settlement and record it again.
+ */
+visaRouter.put('/visa/settlements/:id', requirePerm('accounting.visa.manage'), ah(async (req, res) => {
+  const b = parse(z.object({ date: day, treasuryId: z.string().uuid('اختر الحساب البنكي'), fee: z.coerce.number().min(0).default(0), reference: nullableStr(100), notes: nullableStr(500) }), req.body);
+  const s = await prisma.$transaction(async (tx) => {
+    const before = await tx.visaSettlement.findUnique({ where: { id: req.params.id } });
+    if (!before || before.status !== 'ACTIVE') throw badRequest('التسوية غير موجودة أو ملغاة');
+    const bank = await tx.treasury.findUnique({ where: { id: b.treasuryId } });
+    if (!bank || bank.kind !== 'BANK' || !bank.isActive) throw badRequest('تسوية الفيزا تصل إلى حساب بنكي');
+    const fee = r3(b.fee);
+    if (fee.gte(before.gross)) throw badRequest('العمولة أكبر من إجمالي العمليات');
+    const after = await tx.visaSettlement.update({ where: { id: before.id }, data: { date: dayOf(b.date), treasuryId: b.treasuryId, fee, net: D(before.gross).sub(fee), reference: b.reference, notes: b.notes } });
+    await postDoc(tx, 'visa-settlement', after.id);
+    await audit(tx, req.ctx, {
+      action: 'visa.settlement_edit', entityType: 'visa_settlement', entityId: after.id,
+      summary: `${after.number}: تعديل — عمولة ${D(before.fee).toFixed(3)} ← ${fee.toFixed(3)}، صافي ${D(after.net).toFixed(3)}`,
+      before: { date: dateOnlyStr(before.date), treasuryId: before.treasuryId, fee: before.fee, reference: before.reference, notes: before.notes },
+      after: { date: b.date, treasuryId: b.treasuryId, fee, reference: b.reference, notes: b.notes },
+    });
+    return after;
+  });
+  res.json(s);
+}));
+
 visaRouter.post('/visa/settlements/:id/cancel', requirePerm('accounting.visa.manage'), ah(async (req, res) => {
   const { reason } = parse(z.object({ reason: nullableStr(300) }), req.body);
   await prisma.$transaction(async (tx) => {
