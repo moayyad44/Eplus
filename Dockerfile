@@ -10,7 +10,8 @@ RUN --mount=type=cache,target=/root/.npm npm ci --prefer-offline --no-audit --no
 COPY . .
 # Compile without re-running the full type check: the code is type-checked (and tested) before every change is
 # published, and on a clinic PC that check took most of the update time and memory. Same output, much faster.
-RUN NODE_OPTIONS=--max-old-space-size=2048 npm run build:docker
+# 1 GB is enough for the build (checked); a higher cap let it eat the memory Docker needs and Docker itself stopped.
+RUN NODE_OPTIONS=--max-old-space-size=1024 npm run build:docker
 
 FROM node:22-bookworm-slim
 WORKDIR /app
