@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "prisma generate && tsc -p tsconfig.build.json",
-    "build:docker": "prisma generate && tsc -p tsconfig.build.json --noCheck",
+    "build:docker": "prisma generate && esbuild \"src/**/*.ts\" --outdir=dist --platform=node --format=cjs --target=node22 --log-level=warning",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "db:migrate": "prisma migrate dev",
@@ -47,6 +47,7 @@
     "@types/node": "^22.20.4",
     "@types/qrcode": "^1.5.6",
     "@types/supertest": "^7.2.1",
+    "esbuild": "^0.28.2",
     "prisma": "^6.19.3",
     "supertest": "^7.3.0",
     "tsx": "^4.23.15",
