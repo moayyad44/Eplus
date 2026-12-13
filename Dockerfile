@@ -8,10 +8,15 @@ COPY web/package.json web/package.json
 # The npm download cache is kept between updates, so only new or changed libraries are downloaded.
 RUN --mount=type=cache,target=/root/.npm npm ci --prefer-offline --no-audit --no-fund
 COPY . .
-# Compile without re-running the full type check: the code is type-checked (and tested) before every change is
-# published, and on a clinic PC that check took most of the update time and memory. Same output, much faster.
-# 1 GB is enough for the build (checked); a higher cap let it eat the memory Docker needs and Docker itself stopped.
-RUN NODE_OPTIONS=--max-old-space-size=1024 npm run build:docker
+# update.bat puts the version GitHub already built (for exactly this source) in ./prebuilt: then nothing is built
+# here, which on a 4 GB clinic PC took 10–20 minutes. Without it, the app is compiled here as before.
+# (Compiled without repeating the type check: the code is checked before every change is published.)
+RUN if [ -f prebuilt/STAMP ] && [ -f prebuilt/server-dist/index.js ] && [ -f prebuilt/web-dist/index.html ]; then \
+      echo "==> Using the version already built on GitHub" && \
+      cp -r prebuilt/server-dist server/dist && cp -r prebuilt/web-dist web/dist && cd server && npx prisma generate; \
+    else \
+      echo "==> Building here" && NODE_OPTIONS=--max-old-space-size=1024 npm run build:docker; \
+    fi
 
 FROM node:22-bookworm-slim
 WORKDIR /app

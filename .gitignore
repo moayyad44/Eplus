@@ -12,3 +12,5 @@ coverage/
 web/test-results/
 backups/
 server/tests/.backups/
+prebuilt/
+prebuilt.zip
