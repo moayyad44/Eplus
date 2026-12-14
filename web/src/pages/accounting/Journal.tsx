@@ -56,7 +56,7 @@ export default function Journal() {
           loading={list.query.isFetching}
           error={list.query.error}
           rowKey={(r) => r.id}
-          onRowClick={(r) => nav(`/accounting/journal/${r.id}`)}
+          rowHref={(r) => `/accounting/journal/${r.id}`}
           rowClassName={(r) => (r.status === 'DELETED' ? 'opacity-50 line-through' : undefined)}
           columns={[
             { key: 'n', header: t('acc.f.number'), cell: (r) => <span className="font-mono text-xs font-semibold" dir="ltr">{r.number}</span> },

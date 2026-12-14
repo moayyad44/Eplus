@@ -54,7 +54,7 @@ export default function SupplierDetail() {
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader title={t('suppliers.orders')} />
-          <DataTable rows={s.purchaseOrders} rowKey={(r) => r.id} onRowClick={(r) => nav(`/purchases/${r.id}`)} dense columns={[
+          <DataTable rows={s.purchaseOrders} rowKey={(r) => r.id} rowHref={(r) => `/purchases/${r.id}`} dense columns={[
             { key: 'n', header: t('suppliers.poNumber'), cell: (r) => <span className="font-mono text-xs">{r.poNumber}</span> },
             { key: 'd', header: t('suppliers.orderDate'), cell: (r) => fmtDate(r.orderDate) },
             { key: 't', header: t('common.total'), cell: (r) => money(r.total) },

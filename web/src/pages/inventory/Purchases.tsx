@@ -30,7 +30,7 @@ export default function Purchases() {
           loading={list.query.isFetching}
           error={list.query.error}
           rowKey={(r) => r.id}
-          onRowClick={(r) => nav(`/purchases/${r.id}`)}
+          rowHref={(r) => `/purchases/${r.id}`}
           columns={[
             { key: 'n', header: t('suppliers.poNumber'), cell: (r) => <span className="font-mono text-xs font-semibold">{r.poNumber}</span> },
             { key: 's', header: t('common.supplier'), cell: (r) => <b>{r.supplier.name}</b> },

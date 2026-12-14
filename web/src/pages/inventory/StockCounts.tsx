@@ -32,7 +32,7 @@ export default function StockCounts() {
           loading={list.query.isFetching}
           error={list.query.error}
           rowKey={(r) => r.id}
-          onRowClick={(r) => nav(`/inventory/stock-counts/${r.id}`)}
+          rowHref={(r) => `/inventory/stock-counts/${r.id}`}
           columns={[
             { key: 'n', header: '#', cell: (r) => <span className="font-mono text-xs font-semibold">{r.countNumber}</span> },
             { key: 't', header: t('inventory.countTitle'), cell: (r) => r.title ?? '—' },

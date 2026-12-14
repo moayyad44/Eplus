@@ -64,7 +64,7 @@ export default function Items() {
           rowKey={(r) => r.id}
           sort={list.sort}
           onSort={list.setSort}
-          onRowClick={(r) => nav(`/inventory/items/${r.id}`)}
+          rowHref={(r) => `/inventory/items/${r.id}`}
           columns={[
             { key: 'sku', header: t('inventory.sku'), sortable: true, cell: (r) => <span className="font-mono text-xs">{r.sku}</span> },
             { key: 'name', header: t('inventory.name'), sortable: true, cell: (r) => <><b>{r.name}</b><span className="block text-xs text-ink-muted">{r.category?.name}</span></> },

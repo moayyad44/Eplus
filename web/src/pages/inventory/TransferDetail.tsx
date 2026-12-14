@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Printer } from 'lucide-react';
@@ -15,7 +15,6 @@ export interface TransferDoc {
 export default function TransferDetail() {
   const { id } = useParams<{ id: string }>();
   const { t } = useTranslation();
-  const nav = useNavigate();
   const q = useQuery({ queryKey: ['transfers', id], queryFn: () => api.get<TransferDoc>(`/inventory/transfers/${id}`) });
   if (q.isLoading) return <PageLoader />;
   if (q.error || !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
@@ -32,7 +31,7 @@ export default function TransferDetail() {
         <DataTable
           rows={d.items}
           rowKey={(r) => r.id}
-          onRowClick={(r) => nav(`/inventory/items/${r.item.id}`)}
+          rowHref={(r) => `/inventory/items/${r.item.id}`}
           columns={[
             { key: 'n', header: t('suppliers.item'), cell: (r) => <><b>{r.item.name}</b> <span className="font-mono text-xs text-ink-muted">{r.item.sku}</span></> },
             { key: 'q', header: t('inventory.tr.qty'), cell: (r) => <b className="tabular-nums">{qty(r.quantity)} <span className="text-xs font-normal text-ink-muted">{r.item.unit?.symbol ?? r.item.unit?.name ?? ''}</span></b> },

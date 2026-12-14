@@ -52,7 +52,7 @@ export default function Patients() {
           error={list.query.error}
           onRetry={() => list.query.refetch()}
           rowKey={(r) => r.id}
-          onRowClick={(r) => nav(`/patients/${r.id}`)}
+          rowHref={(r) => `/patients/${r.id}`}
           sort={list.sort}
           onSort={list.setSort}
           columns={[

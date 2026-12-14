@@ -314,7 +314,6 @@ function VisitsBasic({ patientId }: { patientId: string }) {
 
 function PatientLabs({ patientId }: { patientId: string }) {
   const { t } = useTranslation();
-  const nav = useNavigate();
   const q = useQuery({ queryKey: ['lab', 'patient', patientId], queryFn: () => api.get<Paged<{ id: string; orderNumber: string; status: string; requestedAt: string; doctor: { fullName: string }; items: { testName: string }[] }>>('/lab/orders', { patientId, pageSize: 100 }) });
   return (
     <Card>
@@ -323,7 +322,7 @@ function PatientLabs({ patientId }: { patientId: string }) {
         loading={q.isLoading}
         error={q.error}
         rowKey={(r) => r.id}
-        onRowClick={(r) => nav(`/lab/${r.id}`)}
+        rowHref={(r) => `/lab/${r.id}`}
         columns={[
           { key: 'n', header: '#', cell: (r) => <span className="font-mono text-xs">{r.orderNumber}</span> },
           { key: 'd', header: t('common.date'), cell: (r) => fmtDateTime(r.requestedAt) },
@@ -360,7 +359,6 @@ function PatientReports({ patientId }: { patientId: string }) {
 
 function PatientInvoices({ patientId }: { patientId: string }) {
   const { t } = useTranslation();
-  const nav = useNavigate();
   const q = useQuery({ queryKey: ['invoices', 'patient', patientId], queryFn: () => api.get<Paged<{ id: string; invoiceNumber: string | null; status: string; createdAt: string; total: number; paidAmount: number; balance: number }>>('/billing/invoices', { patientId, pageSize: 100 }) });
   return (
     <Card>
@@ -369,7 +367,7 @@ function PatientInvoices({ patientId }: { patientId: string }) {
         loading={q.isLoading}
         error={q.error}
         rowKey={(r) => r.id}
-        onRowClick={(r) => nav(`/billing/invoices/${r.id}`)}
+        rowHref={(r) => `/billing/invoices/${r.id}`}
         columns={[
           { key: 'n', header: t('billing.invoiceNumber'), cell: (r) => <span className="font-mono text-xs">{r.invoiceNumber ?? t('enum.InvoiceStatus.DRAFT')}</span> },
           { key: 'd', header: t('common.date'), cell: (r) => fmtDate(r.createdAt) },

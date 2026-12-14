@@ -35,7 +35,7 @@ export default function Warehouses() {
           loading={list.isFetching}
           error={list.error}
           rowKey={(r) => r.id}
-          onRowClick={(r) => nav(`/inventory/items?warehouseId=${r.id}`)}
+          rowHref={(r) => `/inventory/items?warehouseId=${r.id}`}
           columns={[
             { key: 'n', header: t('settings.fields.name'), cell: (r) => (
               <span className="flex flex-wrap items-center gap-1.5"><b>{r.name}</b>

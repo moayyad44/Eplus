@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Download, Printer, Wallet } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
@@ -15,7 +14,6 @@ interface Row { id: string; invoiceNumber: string; status: string; issuedAt: str
 export default function Outstanding() {
   const { t } = useTranslation();
   const { can } = useAuth();
-  const nav = useNavigate();
   const [paying, setPaying] = useState<Row | null>(null);
   const list = usePagedList<Row, { minAgeDays?: number }>('invoices-outstanding', '/billing/invoices/outstanding', { sort: 'issuedAt', order: 'asc' });
   const sums = (list.data as unknown as { sums?: { balance: number; total: number } })?.sums;
@@ -50,7 +48,7 @@ export default function Outstanding() {
           rowKey={(r) => r.id}
           sort={list.sort}
           onSort={list.setSort}
-          onRowClick={(r) => nav(`/billing/invoices/${r.id}`)}
+          rowHref={(r) => `/billing/invoices/${r.id}`}
           columns={[
             { key: 'p', header: t('common.patient'), cell: (r) => <><b>{r.patient.fullName}</b><span className="block text-xs text-ink-muted" dir="ltr">{r.patient.phone}</span></> },
             { key: 'n', header: t('billing.invoiceNumber'), cell: (r) => <span className="font-mono text-xs">{r.invoiceNumber}</span> },

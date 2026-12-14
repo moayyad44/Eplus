@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Building2, Plus } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -13,7 +12,6 @@ import { AccountPicker, useLinkConfig } from '../accounting/shared';
 export default function Companies() {
   const { t } = useTranslation();
   const { can } = useAuth();
-  const nav = useNavigate();
   const q = useInsuranceCompanies();
   const [edit, setEdit] = useState<Company | 'new' | null>(null);
   return (
@@ -26,7 +24,7 @@ export default function Companies() {
           loading={q.isLoading}
           error={q.error}
           rowKey={(r) => r.id}
-          onRowClick={(r) => nav(`/insurance/companies/${r.id}`)}
+          rowHref={(r) => `/insurance/companies/${r.id}`}
           columns={[
             { key: 'n', header: t('ins.company'), cell: (r) => <span className="flex items-center gap-2"><Building2 className="h-4 w-4 text-primary-600" /><b>{r.nameAr}</b>{r.nameEn && <span className="text-xs text-ink-muted" dir="ltr">{r.nameEn}</span>}</span> },
             { key: 'c', header: t('ins.contracts'), cell: (r) => r.contracts.filter((c) => c.isActive).map((c) => c.name).join('، ') || '—' },

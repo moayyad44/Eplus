@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { EmptyState, ErrorState, Skeleton } from './feedback';
 
 export interface Column<T> {
@@ -21,7 +22,7 @@ export interface SortState {
 }
 
 export function DataTable<T>({
-  columns, rows, rowKey, loading, error, onRetry, onRowClick, sort, onSort, empty, rowClassName, footer, dense,
+  columns, rows, rowKey, loading, error, onRetry, onRowClick, rowHref, sort, onSort, empty, rowClassName, footer, dense,
 }: {
   columns: Column<T>[];
   rows: T[] | undefined;
@@ -30,6 +31,8 @@ export function DataTable<T>({
   error?: unknown;
   onRetry?: () => void;
   onRowClick?: (r: T) => void;
+  /** The row opens this page. Unlike onRowClick it is a real link: right-click → «Open link in new tab», Ctrl/middle-click. */
+  rowHref?: (r: T) => string;
   sort?: SortState;
   onSort?: (s: SortState) => void;
   empty?: ReactNode;
@@ -37,6 +40,7 @@ export function DataTable<T>({
   footer?: ReactNode;
   dense?: boolean;
 }) {
+  const navigate = useNavigate();
   if (error) return <ErrorState error={error} onRetry={onRetry} />;
   const align = (a?: string) => (a === 'end' ? 'text-end' : a === 'center' ? 'text-center' : 'text-start');
   return (
@@ -84,13 +88,32 @@ export function DataTable<T>({
                 <tr
                   key={rowKey(r)}
                   onClick={onRowClick ? () => onRowClick(r) : undefined}
-                  className={clsx('group transition-colors', onRowClick && 'cursor-pointer hover:bg-primary-50/60', loading && 'opacity-60', rowClassName?.(r))}
+                  className={clsx('group transition-colors', (onRowClick || rowHref) && 'cursor-pointer hover:bg-primary-50/60', loading && 'opacity-60', rowClassName?.(r))}
                 >
-                  {columns.map((c) => (
-                    <td key={c.key} className={clsx('border-b border-line px-3 align-middle text-ink', dense ? 'py-2' : 'py-3', align(c.align), c.hideOnMobile && 'hidden md:table-cell', c.className)}>
-                      {c.cell(r)}
-                    </td>
-                  ))}
+                  {columns.map((c, i) => {
+                    const href = rowHref?.(r);
+                    return (
+                      <td key={c.key} className={clsx('border-b border-line px-3 align-middle text-ink', dense ? 'py-2' : 'py-3', align(c.align), c.hideOnMobile && 'hidden md:table-cell', href && 'relative', c.className)}>
+                        {href ? (
+                          <>
+                            {/* The whole cell is the link (under its text); buttons and inputs inside the cell keep working. */}
+                            <a
+                              href={href}
+                              tabIndex={i === 0 ? 0 : -1}
+                              aria-hidden={i === 0 ? undefined : true}
+                              className="absolute inset-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-300"
+                              onClick={(e) => {
+                                if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+                                e.preventDefault();
+                                navigate(href);
+                              }}
+                            />
+                            <div className="pointer-events-none relative [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_label]:pointer-events-auto [&_select]:pointer-events-auto [&_textarea]:pointer-events-auto">{c.cell(r)}</div>
+                          </>
+                        ) : c.cell(r)}
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
         </tbody>

@@ -43,7 +43,7 @@ function Runs() {
   return (
     <Card padded={false}>
       <CardHeader className="p-4" title={t('ao.pay.runs')} actions={can('accounting.payroll.manage') && <div className="flex items-end gap-2"><Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-40" /><Button icon={<Plus className="h-4 w-4" />} loading={create.isPending} onClick={() => create.mutate(undefined)}>{t('ao.pay.prepare')}</Button></div>} />
-      <DataTable rows={q.data} loading={q.isLoading} error={q.error} rowKey={(r) => r.id} onRowClick={(r) => nav(`/accounting/payroll/${r.id}`)} columns={[
+      <DataTable rows={q.data} loading={q.isLoading} error={q.error} rowKey={(r) => r.id} rowHref={(r) => `/accounting/payroll/${r.id}`} columns={[
         { key: 'm', header: t('ao.pay.month'), cell: (r) => <b dir="ltr">{r.month}</b> },
         { key: 'e', header: t('ao.pay.employees'), align: 'center', cell: (r) => r.employees },
         { key: 't', header: t('ao.pay.net'), align: 'end', cell: (r) => <Money v={r.total} /> },

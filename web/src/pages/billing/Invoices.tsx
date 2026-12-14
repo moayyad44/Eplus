@@ -65,7 +65,7 @@ export default function Invoices() {
           loading={list.query.isFetching}
           error={list.query.error}
           rowKey={(r) => r.id}
-          onRowClick={(r) => nav(`/billing/invoices/${r.id}`)}
+          rowHref={(r) => `/billing/invoices/${r.id}`}
           sort={list.sort}
           onSort={list.setSort}
           columns={[

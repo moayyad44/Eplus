@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Download, Send } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -16,7 +15,6 @@ const STATUSES = ['DRAFT', 'READY', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'PA
 export default function Claims() {
   const { t } = useTranslation();
   const { can } = useAuth();
-  const nav = useNavigate();
   const companies = useInsuranceCompanies();
   const list = usePagedList<ClaimRow, { status?: string; companyId?: string; open?: string }>('insurance-claims', '/insurance/claims', { pageSize: 50 });
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -70,7 +68,7 @@ export default function Claims() {
           loading={list.query.isFetching}
           error={list.query.error}
           rowKey={(r) => r.id}
-          onRowClick={(r) => nav(`/insurance/claims/${r.id}`)}
+          rowHref={(r) => `/insurance/claims/${r.id}`}
           columns={[
             ...(can('insurance.claim.submit') ? [{ key: 'sel', header: '', cell: (r: ClaimRow) => selectable(r) && <input type="checkbox" className="accent-primary-600" checked={sel.has(r.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(r.id)} /> }] : []),
             { key: 'n', header: t('ins.c.number'), cell: (r) => <span className="font-mono text-xs font-semibold">{r.claimNumber}</span> },

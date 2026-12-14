@@ -42,7 +42,7 @@ export default function Vouchers() {
           <Input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value, page: 1 })} className="w-40" />
           {q.data && <Badge tone="primary" dot={false} className="ms-auto">{t('acc.f.total')}: {amt0(q.data.totalAmount)}</Badge>}
         </div>
-        <DataTable rows={q.data?.items} loading={q.isLoading} error={q.error} rowKey={(r) => r.id} onRowClick={(r) => nav(`/accounting/vouchers/${r.id}`)} rowClassName={(r) => clsx(r.status === 'CANCELLED' && 'opacity-50 line-through')} columns={[
+        <DataTable rows={q.data?.items} loading={q.isLoading} error={q.error} rowKey={(r) => r.id} rowHref={(r) => `/accounting/vouchers/${r.id}`} rowClassName={(r) => clsx(r.status === 'CANCELLED' && 'opacity-50 line-through')} columns={[
           { key: 'n', header: t('ao.number'), cell: (r) => <span className="font-mono text-xs" dir="ltr">{r.number}</span> },
           { key: 'd', header: t('ao.date'), cell: (r) => r.date },
           { key: 'k', header: t('ao.v.kind'), cell: (r) => <Badge tone={r.kind === 'RECEIPT' ? 'success' : 'danger'} dot={false}>{t(`ao.v.kinds.${r.kind}`)}</Badge> },

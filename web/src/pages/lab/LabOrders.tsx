@@ -1,4 +1,3 @@
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { RefreshCw } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
@@ -12,7 +11,6 @@ interface Row { id: string; orderNumber: string; status: string; priority: strin
 export default function LabOrders() {
   const { t } = useTranslation();
   const { can } = useAuth();
-  const nav = useNavigate();
   const list = usePagedList<Row, { status?: string; mine?: string }>('lab', '/lab/orders', { filters: { status: 'PENDING' } });
   const tab = list.filters.mine ? 'mine' : list.filters.status ?? 'ALL';
   return (
@@ -39,7 +37,7 @@ export default function LabOrders() {
             loading={list.query.isFetching}
             error={list.query.error}
             rowKey={(r) => r.id}
-            onRowClick={(r) => nav(`/lab/${r.id}`)}
+            rowHref={(r) => `/lab/${r.id}`}
             rowClassName={(r) => (r.priority === 'EMERGENCY' ? 'bg-danger-50/40' : undefined)}
             columns={[
               { key: 'n', header: t('lab.orderNumber'), cell: (r) => <span className="font-mono text-xs font-semibold">{r.orderNumber}</span> },

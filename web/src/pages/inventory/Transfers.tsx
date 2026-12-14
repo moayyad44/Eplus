@@ -28,7 +28,7 @@ export default function Transfers() {
           loading={list.query.isFetching}
           error={list.query.error}
           rowKey={(r) => r.id}
-          onRowClick={(r) => nav(`/inventory/transfers/${r.id}`)}
+          rowHref={(r) => `/inventory/transfers/${r.id}`}
           columns={[
             { key: 'n', header: t('inventory.tr.number'), cell: (r) => <span className="font-mono text-xs font-semibold" dir="ltr">{r.transferNumber}</span> },
             { key: 'd', header: t('common.date'), cell: (r) => <span className="text-xs tabular-nums">{fmtDateTime(r.createdAt)}</span> },

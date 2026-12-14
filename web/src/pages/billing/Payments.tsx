@@ -1,4 +1,3 @@
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Printer } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
@@ -13,7 +12,6 @@ interface Row { id: string; receiptNumber: string; type: string; amount: number;
 export default function Payments() {
   const { t } = useTranslation();
   const { can } = useAuth();
-  const nav = useNavigate();
   const methods = usePaymentMethods();
   const list = usePagedList<Row, { from?: string; to?: string; methodId?: string; type?: string; mine?: string }>('payments', '/billing/payments', { pageSize: 30, filters: presetRange('today') });
   return (
@@ -48,7 +46,7 @@ export default function Payments() {
           loading={list.query.isFetching}
           error={list.query.error}
           rowKey={(r) => r.id}
-          onRowClick={(r) => nav(`/billing/invoices/${r.invoice.id}`)}
+          rowHref={(r) => `/billing/invoices/${r.invoice.id}`}
           rowClassName={(r) => (r.voidedAt ? 'opacity-50 line-through' : undefined)}
           columns={[
             { key: 'n', header: t('billing.receiptNumber'), cell: (r) => <span className="font-mono text-xs">{r.receiptNumber}</span> },

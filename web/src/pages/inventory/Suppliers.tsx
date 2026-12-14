@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Plus } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -33,7 +32,6 @@ export function SupplierDialog({ supplier, onClose }: { supplier?: Supplier; onC
 export default function Suppliers() {
   const { t } = useTranslation();
   const { can } = useAuth();
-  const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const list = usePagedList<Supplier>('suppliers', '/suppliers');
   return (
@@ -46,7 +44,7 @@ export default function Suppliers() {
           loading={list.query.isFetching}
           error={list.query.error}
           rowKey={(r) => r.id}
-          onRowClick={(r) => nav(`/suppliers/${r.id}`)}
+          rowHref={(r) => `/suppliers/${r.id}`}
           columns={[
             { key: 'n', header: t('suppliers.name'), cell: (r) => <b>{r.name}</b> },
             { key: 'p', header: t('common.phone'), cell: (r) => <span dir="ltr">{r.phone ?? '—'}</span> },

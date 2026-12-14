@@ -79,7 +79,7 @@ export default function Leads() {
           rowKey={(r) => r.id}
           sort={list.sort}
           onSort={list.setSort}
-          onRowClick={(r) => nav(`/growth/leads/${r.id}`)}
+          rowHref={(r) => `/growth/leads/${r.id}`}
           columns={[
             { key: 'n', header: t('growth.leads.name'), cell: (r) => <><b>{r.fullName ?? '—'}</b><span className="block text-xs text-ink-muted" dir="ltr">{r.phone ?? ''}</span></> },
             { key: 'src', header: t('growth.leads.source'), cell: (r) => <Badge>{t(`growth.channel.${r.source}`)}</Badge> },
