@@ -87,10 +87,16 @@ function Editor({ entry, copyFrom }: { entry?: Entry; copyFrom: string | null })
     // At once when the cell exists (so the next key typed lands in it); a line just added appears on the next frame.
     if (grid.current[r]?.[c]) to(grid.current[r][c]); else requestAnimationFrame(() => to(grid.current[r]?.[c]));
   };
-  /** Excel-like keys: ↑ ↓ rows, ← → cells (when the text is all selected or empty), Enter next cell. */
+  /** Excel-like keys: ↑ ↓ rows, ← → cells (when the text is all selected or empty), Enter next cell, Ctrl+Enter insert a blank line here, Ctrl+Delete delete this line. */
   const keys = (r: number, c: number) => (e: KeyboardEvent<HTMLInputElement>) => {
     const el = e.currentTarget;
     const whole = !el.value || (el.selectionStart === 0 && el.selectionEnd === el.value.length);
+    if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); setDirty(true); setLines([...lines.slice(0, r), blank(), ...lines.slice(r)]); go(r, 0); return; }
+    if (e.ctrlKey && e.key === 'Delete') {
+      e.preventDefault();
+      if (isEmpty(lines[r]) && r >= lines.length - 1) return;
+      setDirty(true); setLines(lines.filter((_, j) => j !== r)); go(Math.min(r, lines.length - 2), c); return;
+    }
     if (e.key === 'ArrowDown' && !e.altKey) { e.preventDefault(); go(r + 1, c); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); go(r - 1, c); }
     else if (e.key === 'Enter') { e.preventDefault(); go(r, c + 1); }

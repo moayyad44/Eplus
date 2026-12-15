@@ -90,6 +90,7 @@ export const AccountCombo = forwardRef<HTMLInputElement, Props>(function Account
         onChange={(e) => { setText(e.target.value); setOpen(true); if (!e.target.value) onChange(''); }}
         onPaste={onPaste}
         onKeyDown={(e) => {
+          if (e.ctrlKey && (e.key === 'Enter' || e.key === 'Delete')) { close(); onKeyDown?.(e); return; } // grid: insert / delete line
           if (open && items.length) {
             if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, items.length - 1)); return; }
             if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); return; }
