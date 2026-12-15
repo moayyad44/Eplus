@@ -34,11 +34,11 @@ export function AppLayout() {
   if (!me) return <Navigate to="/login" replace state={{ from: loc.pathname + loc.search }} />;
   if (me.user.mustChangePassword && loc.pathname !== '/account') return <Navigate to="/account?force=1" replace />;
   return (
-    <div className="flex min-h-screen bg-surface-subtle">
+    <div className="flex min-h-screen bg-surface-subtle print:bg-white">
       <Sidebar open={menu} onClose={() => setMenu(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar onMenu={() => setMenu(true)} />
-        <main className="mx-auto w-full max-w-[1600px] flex-1 px-3 py-5 sm:px-6 sm:py-6">
+        <main className="mx-auto w-full max-w-[1600px] flex-1 px-3 py-5 sm:px-6 sm:py-6 print:max-w-none print:p-0">
           {loc.pathname !== '/help' && !me.user.mustChangePassword && <WelcomeHint userId={me.user.id} />}
           <Suspense fallback={<PageLoader />}>
             <Outlet />

@@ -69,7 +69,7 @@ export default function AccountingLayout() {
   if (!can('accounting.access')) return <div className="p-10"><EmptyState title={t('common.permissionDenied')} /></div>;
   const sections = NAV.map((s) => ({ ...s, items: s.items.filter((i) => canAny(...i.any)) })).filter((s) => s.items.length);
   return (
-    <div className="flex min-h-screen bg-surface-subtle">
+    <div className="flex min-h-screen bg-surface-subtle print:bg-white">
       <div className={clsx('fixed inset-0 z-30 bg-ink/30 lg:hidden', open ? 'block' : 'hidden')} onClick={() => setOpen(false)} />
       <aside className={clsx('fixed inset-y-0 start-0 z-40 w-64 flex-col border-e border-line bg-white print:hidden lg:sticky lg:top-0 lg:flex lg:h-screen', open ? 'flex' : 'hidden')}>
         <div className="flex h-16 items-center justify-between gap-2 border-b border-line bg-primary-50 px-4">
@@ -103,7 +103,7 @@ export default function AccountingLayout() {
           <span className="font-bold text-primary-800">{t('acc.brand')}</span>
           <span className="ms-auto truncate text-sm text-ink-muted">{me.user.fullName}</span>
         </header>
-        <main className="mx-auto w-full max-w-[1600px] flex-1 px-3 py-5 sm:px-6 sm:py-6">
+        <main className="mx-auto w-full max-w-[1600px] flex-1 px-3 py-5 sm:px-6 sm:py-6 print:max-w-none print:p-0">
           <Suspense fallback={<PageLoader />}><Outlet /></Suspense>
         </main>
       </div>

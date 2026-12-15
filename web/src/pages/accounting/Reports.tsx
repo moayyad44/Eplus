@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { exportCsv } from '@/lib/export';
 import { amt, amt0, monthStart, today, yearStart } from '@/lib/accounting';
+import { PrintLetterhead } from '@/components/shared/PrintLetterhead';
 import { Badge, Button, Card, ErrorState, Field, Input, PageHeader, PageLoader } from '@/components/ui';
 
 interface Row { id: string; code: string; name: string; type: string; level: number; isGroup: boolean; amount?: number }
@@ -37,23 +38,26 @@ export function TrialBalance() {
         <Button variant="outline" icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>{t('common.print')}</Button>
         {can('accounting.export') && <Button variant="outline" onClick={() => exportCsv('trial-balance', [{ header: t('acc.f.code'), value: (r: TRow) => r.code }, { header: t('acc.f.name'), value: (r) => r.name }, ...cols.map((c) => ({ header: c, value: (r: TRow) => r[c].toFixed(3) }))], d.rows)}>{t('common.exportCsv')}</Button>}
       </>} />
+      {/* Eight columns: printed across the page. */}
+      <style>{'@page { size: A4 landscape; margin: 10mm; }'}</style>
+      <PrintLetterhead title={t('acc.tb.title')} from={from} to={to} />
       <Dates from={from} to={to} onFrom={setFrom} onTo={setTo} />
       {q.isLoading ? <PageLoader /> : q.error || !d ? <ErrorState error={q.error} /> : (
-        <Card>
-          <Badge tone={d.balanced ? 'success' : 'danger'} dot={false} className="mb-3">{d.balanced ? t('acc.tb.balancedOk') : t('acc.tb.balancedBad')}</Badge>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-sm">
+        <Card className="print:border-0 print:p-0 print:shadow-none">
+          <Badge tone={d.balanced ? 'success' : 'danger'} dot={false} className="mb-3 print:hidden">{d.balanced ? t('acc.tb.balancedOk') : t('acc.tb.balancedBad')}</Badge>
+          <div className="overflow-x-auto print:overflow-visible">
+            <table className="w-full min-w-[860px] text-sm print:min-w-0 print:text-[11px] [&_td]:print:px-1.5 [&_td]:print:py-1 [&_th]:print:px-1.5 [&_th]:print:py-1">
               <thead>
-                <tr className="text-xs text-ink-muted"><th rowSpan={2} className="p-2 text-start">{t('acc.f.code')}</th><th rowSpan={2} className="p-2 text-start">{t('acc.f.name')}</th><th colSpan={2} className="p-2">{t('acc.f.opening')}</th><th colSpan={2} className="p-2">{t('acc.f.movement')}</th><th colSpan={2} className="p-2">{t('acc.f.closing')}</th></tr>
-                <tr className="border-b border-line text-xs text-ink-muted">{cols.map((c) => <th key={c} className="p-2 text-end">{c.toLowerCase().includes('debit') ? t('acc.f.debit') : t('acc.f.credit')}</th>)}</tr>
+                <tr className="text-xs text-ink-muted print:text-black"><th rowSpan={2} className="p-2 text-start">{t('acc.f.code')}</th><th rowSpan={2} className="p-2 text-start">{t('acc.f.name')}</th><th colSpan={2} className="border-b border-line/70 p-2 text-center">{t('acc.f.opening')}</th><th colSpan={2} className="border-b border-line/70 p-2 text-center">{t('acc.f.movement')}</th><th colSpan={2} className="border-b border-line/70 p-2 text-center">{t('acc.f.closing')}</th></tr>
+                <tr className="border-b border-line text-xs text-ink-muted print:text-black">{cols.map((c) => <th key={c} className="p-2 text-right">{c.toLowerCase().includes('debit') ? t('acc.f.debit') : t('acc.f.credit')}</th>)}</tr>
               </thead>
               <tbody>{d.rows.map((r) => (
                 <tr key={r.id} className="cursor-pointer border-b border-line/70 hover:bg-primary-50/40" onClick={() => nav(`/accounting/statement?accountId=${r.id}&from=${from}&to=${to}`)}>
                   <td className="p-2 font-mono text-xs" dir="ltr">{r.code}</td><td className="p-2">{r.name}</td>
-                  {cols.map((c) => <td key={c} className="p-2 text-end tabular-nums" dir="ltr">{amt(r[c])}</td>)}
+                  {cols.map((c) => <td key={c} className="whitespace-nowrap p-2 text-right tabular-nums" dir="ltr">{amt(r[c])}</td>)}
                 </tr>
               ))}</tbody>
-              <tfoot><tr className="font-bold"><td colSpan={2} className="p-2">{t('acc.f.total')}</td>{cols.map((c) => <td key={c} className="p-2 text-end tabular-nums" dir="ltr">{amt0(d.totals[c])}</td>)}</tr></tfoot>
+              <tfoot><tr className="border-t-2 border-line font-bold"><td colSpan={2} className="p-2">{t('acc.f.total')}</td>{cols.map((c) => <td key={c} className="whitespace-nowrap p-2 text-right tabular-nums" dir="ltr">{amt0(d.totals[c])}</td>)}</tr></tfoot>
             </table>
           </div>
         </Card>
@@ -90,9 +94,10 @@ export function IncomeStatement() {
   return (
     <div>
       <PageHeader title={t('acc.is.title')} actions={<Button variant="outline" icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>{t('common.print')}</Button>} />
+      <PrintLetterhead title={t('acc.is.title')} from={from} to={to} />
       <Dates from={from} to={to} onFrom={setFrom} onTo={setTo} />
       {q.isLoading ? <PageLoader /> : q.error || !d ? <ErrorState error={q.error} /> : (
-        <Card className="max-w-3xl">
+        <Card className="max-w-3xl print:max-w-none print:border-0 print:p-0 print:shadow-none">
           <Section title={t('acc.is.revenue')} rows={d.revenue} total={d.totalRevenue} from={from} to={to} />
           <Section title={t('acc.is.expense')} rows={d.expense} total={d.totalExpense} from={from} to={to} />
           <p className={clsx('flex justify-between rounded-xl px-3 py-2 text-lg font-bold', d.netProfit >= 0 ? 'bg-success-50 text-success-700' : 'bg-danger-50 text-danger-700')}><span>{t('acc.is.net')}</span><span dir="ltr" className="tabular-nums">{amt0(d.netProfit)}</span></p>
@@ -110,6 +115,7 @@ export function BalanceSheet() {
   return (
     <div>
       <PageHeader title={t('acc.bs.title')} subtitle={`${t('acc.bs.asOf')} ${asOf}`} actions={<Button variant="outline" icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>{t('common.print')}</Button>} />
+      <PrintLetterhead title={t('acc.bs.title')} asOf={asOf} />
       <Dates to={asOf} onTo={setAsOf} />
       {q.isLoading ? <PageLoader /> : q.error || !d ? <ErrorState error={q.error} /> : (
         <div className="grid gap-4 lg:grid-cols-2">
