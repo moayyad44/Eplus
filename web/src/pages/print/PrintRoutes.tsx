@@ -337,24 +337,45 @@ function PrescriptionPrint() {
     <Shell title={t('print.prescription')} ready={!!rx} footer={s.data?.medical.prescriptionFooter}>
       {rx && (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-1">
+          <div className="mb-5 grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-lg border border-gray-300 px-4 py-3">
             <Row k={t('print.patientName')} v={rx.patient.fullName} />
             <Row k={t('common.date')} v={fmtDate(rx.createdAt)} />
             <Row k={t('patients.fileNumber')} v={rx.patient.fileNumber} />
-            <Row k={t('patients.age')} v={`${rx.patient.age ?? '—'} · ${t(`enum.Gender.${rx.patient.gender}`)}`} />
-            <Row k={t('print.diagnosis')} v={rx.visit.diagnoses.map((d) => d.description).join('، ')} />
-            <Row k={t('print.allergies')} v={rx.patient.allergies.map((a) => a.allergen).join('، ') || t('print.none')} />
+            <Row k={`${t('patients.age')} / ${t('patients.gender')}`} v={[rx.patient.age != null ? String(rx.patient.age) : null, t(`enum.Gender.${rx.patient.gender}`)].filter(Boolean).join(' · ')} />
+            <div className="col-span-2"><span className="text-gray-500">{t('print.diagnosis')}: </span><b dir="auto">{rx.visit.diagnoses.map((d) => d.description).join('، ') || '—'}</b></div>
+            <div className="col-span-2"><span className="text-gray-500">{t('print.allergies')}: </span><b className={rx.patient.allergies.length ? 'text-red-700' : ''}>{rx.patient.allergies.map((a) => a.allergen).join('، ') || t('print.none')}</b></div>
           </div>
-          <p className="mb-2 text-3xl font-bold text-primary-600" dir="ltr">℞</p>
-          <ol className="space-y-3">
-            {rx.items.map((i, idx) => (
-              <li key={idx} className="border-b border-dashed border-gray-300 pb-2">
-                <p className="font-bold" dir="ltr">{idx + 1}. {i.drugName}</p>
-                <p>{[i.dose, i.frequency, i.duration && `${t('visit.rx.duration')}: ${i.duration}`, i.route].filter(Boolean).join(' — ')}</p>
-                {i.instructions && <p className="text-gray-600">{i.instructions}</p>}
-              </li>
-            ))}
-          </ol>
+          {/* Medicines read left-to-right (English names and doses); each detail sits in its own column so Arabic and English never mix on one line. */}
+          <div dir="ltr">
+            <p className="mb-2 text-3xl font-bold text-primary-600">℞</p>
+            <table className="w-full border-collapse text-[13px]">
+              <thead>
+                <tr className="border-y-2 border-gray-800 text-left text-[11px] uppercase tracking-wide text-gray-600">
+                  <th className="w-7 py-1.5 pe-2">#</th>
+                  <th className="py-1.5 pe-3">{t('print.rx.drug')}</th>
+                  <th className="py-1.5 pe-3">{t('print.rx.dose')}</th>
+                  <th className="py-1.5 pe-3">{t('print.rx.frequency')}</th>
+                  <th className="py-1.5 pe-3">{t('print.rx.duration')}</th>
+                  <th className="py-1.5">{t('print.rx.route')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rx.items.map((i, idx) => (
+                  <tr key={idx} className="break-inside-avoid border-b border-gray-300 align-top">
+                    <td className="py-2.5 pe-2 font-bold text-gray-500">{idx + 1}</td>
+                    <td className="py-2.5 pe-3">
+                      <p className="text-[15px] font-bold">{i.drugName}</p>
+                      {i.instructions && <p className="mt-0.5 text-left text-[12px] text-gray-600" dir="auto">{i.instructions}</p>}
+                    </td>
+                    <td className="py-2.5 pe-3 font-semibold text-left" dir="auto">{i.dose || '—'}</td>
+                    <td className="py-2.5 pe-3 font-semibold text-left" dir="auto">{i.frequency || '—'}</td>
+                    <td className="py-2.5 pe-3 font-semibold text-left" dir="auto">{i.duration || '—'}</td>
+                    <td className="py-2.5 font-semibold text-left" dir="auto">{i.route || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {rx.notes && <p className="mt-3">{rx.notes}</p>}
           <div className="mt-12 text-end">
             <p className="font-bold">{rx.doctor.fullName}</p>
