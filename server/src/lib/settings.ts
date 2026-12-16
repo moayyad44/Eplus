@@ -74,6 +74,8 @@ export const settingSchemas = {
     /** Each employee's own current account (salary credited, advances and payments debited). Optional: an employee
      *  without one uses «الرواتب المستحقة» and «سلف الموظفين». */
     employeeAccounts: z.record(z.string(), z.string().uuid()).default({}),
+    /** Each supplier's own payable sub-account. Optional: a supplier without one uses «الموردون». */
+    supplierAccounts: z.record(z.string(), z.string().uuid()).default({}),
     /** Payment methods and expense categories that existed when strict mapping began were pinned to the account they
      *  used; from then on one without its own account is not posted (it waits, «متعثرة», until it is mapped). */
     mappingPinned: z.boolean().default(false),

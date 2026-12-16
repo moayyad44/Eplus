@@ -5,14 +5,19 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApiMutation, usePagedList } from '@/lib/hooks';
 import { money, num } from '@/lib/format';
+import { AccountPicker } from '../accounting/shared';
 import { Button, Card, DataTable, Dialog, Field, Input, PageHeader, Pagination, SearchInput, Textarea } from '@/components/ui';
 
-export interface Supplier { id: string; name: string; phone: string | null; email: string | null; address: string | null; taxNumber: string | null; contactPerson: string | null; notes: string | null; purchases?: number; paid?: number; balance?: number }
+export interface Supplier { id: string; name: string; phone: string | null; email: string | null; address: string | null; taxNumber: string | null; contactPerson: string | null; notes: string | null; accountId?: string | null; purchases?: number; paid?: number; balance?: number }
 
 export function SupplierDialog({ supplier, onClose }: { supplier?: Supplier; onClose: () => void }) {
   const { t } = useTranslation();
+  const { can } = useAuth();
+  const canAcc = can('accounting.settings');
+  const [acc, setAcc] = useState(supplier?.accountId ?? '');
   const [v, setV] = useState({ name: supplier?.name ?? '', phone: supplier?.phone ?? '', email: supplier?.email ?? '', address: supplier?.address ?? '', taxNumber: supplier?.taxNumber ?? '', contactPerson: supplier?.contactPerson ?? '', notes: supplier?.notes ?? '' });
-  const save = useApiMutation(() => (supplier ? api.put(`/suppliers/${supplier.id}`, v) : api.post('/suppliers', v)), { invalidate: [['suppliers']], onSuccess: onClose });
+  const body = () => ({ ...v, ...(canAcc && { accountId: acc || null }) });
+  const save = useApiMutation(() => (supplier ? api.put(`/suppliers/${supplier.id}`, body()) : api.post('/suppliers', body())), { invalidate: [['suppliers'], ['supplier']], onSuccess: onClose });
   const f = (k: keyof typeof v) => ({ value: v[k], onChange: (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value }) });
   return (
     <Dialog open onClose={onClose} title={supplier ? t('suppliers.edit') : t('suppliers.new')} footer={<><Button variant="outline" onClick={onClose}>{t('common.cancel')}</Button><Button loading={save.isPending} onClick={() => save.mutate(undefined)}>{t('common.save')}</Button></>}>
@@ -24,6 +29,11 @@ export function SupplierDialog({ supplier, onClose }: { supplier?: Supplier; onC
         <Field label={t('suppliers.taxNumber')}><Input {...f('taxNumber')} dir="ltr" /></Field>
         <Field label={t('common.address')} className="sm:col-span-2"><Input {...f('address')} /></Field>
         <Field label={t('common.notes')} className="sm:col-span-2"><Textarea rows={2} {...f('notes')} /></Field>
+        {canAcc && (
+          <Field label={t('acc.settings.accountField')} hint={t('suppliers.accountHint')} className="sm:col-span-2">
+            <AccountPicker value={acc} onChange={setAcc} types={['LIABILITY']} placeholder={t('suppliers.accountDefault')} />
+          </Field>
+        )}
       </div>
     </Dialog>
   );

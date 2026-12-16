@@ -134,7 +134,7 @@ export async function pinMappings(db: Db = prisma) {
  * Sets (or removes, with null) the account of one item from the screen where the item is created or edited — an
  * insurance company, a payment method, an expense category. Merged into the accounting settings; sub-accounts only.
  */
-export async function setMapping(db: Db, map: 'insuranceAccounts' | 'methodAccounts' | 'expenseAccounts' | 'employeeAccounts', key: string, accountId: string | null) {
+export async function setMapping(db: Db, map: 'insuranceAccounts' | 'methodAccounts' | 'expenseAccounts' | 'employeeAccounts' | 'supplierAccounts', key: string, accountId: string | null) {
   const cfg = await getSetting('accounting', db);
   if (accountId) {
     const a = await db.account.findUnique({ where: { id: accountId } });
@@ -178,6 +178,8 @@ export async function loadMapping(db: Db = prisma) {
     methodName: (methodId: string | null | undefined) => methods.find((m) => m.id === methodId)?.name ?? '',
     /** The employee's own current account, if one is set. */
     employee: (userId: string) => cfg.employeeAccounts[userId] ?? null,
+    /** The supplier's own payable account, or «الموردون» when none is set. */
+    supplier: (supplierId: string) => cfg.supplierAccounts[supplierId] ?? role('AP_SUPPLIERS'),
     /** The insurance company's own receivable account (one account for all while «ذمم شركات التأمين» has no sub-accounts). */
     insurer: (companyId: string | null | undefined) => {
       if (companyId && cfg.insuranceAccounts[companyId]) return cfg.insuranceAccounts[companyId];
@@ -286,13 +288,13 @@ async function plan(db: Db, kind: Kind, id: string, m: Mapping): Promise<Plan> {
       const p = await db.supplierPayment.findUnique({ where: { id }, include: { supplier: { select: { name: true } } } });
       if (!p || p.voidedAt) return { do: 'undo', why: 'دفعة مورد ملغاة' };
       const party = { partyType: 'SUPPLIER', partyId: p.supplierId, partyName: p.supplier.name };
-      return { do: 'post', date: ymd(p.paidAt), type: 'PAYMENT', description: `دفعة للمورد ${p.supplier.name}`, reference: p.reference, lines: [L(m.role('AP_SUPPLIERS'), p.amount, 0, party), L(m.method(p.methodId), 0, p.amount, { description: `دفعة للمورد ${p.supplier.name}${p.reference ? ` — ${p.reference}` : ''} (${m.methodName(p.methodId)})` })] };
+      return { do: 'post', date: ymd(p.paidAt), type: 'PAYMENT', description: `دفعة للمورد ${p.supplier.name}`, reference: p.reference, lines: [L(m.supplier(p.supplierId), p.amount, 0, party), L(m.method(p.methodId), 0, p.amount, { description: `دفعة للمورد ${p.supplier.name}${p.reference ? ` — ${p.reference}` : ''} (${m.methodName(p.methodId)})` })] };
     }
     case 'po': {
       const po = await db.purchaseOrder.findUnique({ where: { id }, include: { supplier: { select: { name: true } } } });
       if (!po || po.status !== 'RECEIVED' || !po.receivedAt) return { do: 'undo', why: 'أمر شراء غير مستلم' };
       const party = { partyType: 'SUPPLIER', partyId: po.supplierId, partyName: po.supplier.name };
-      return { do: 'post', date: ymd(po.receivedAt), type: 'PURCHASE', description: `استلام أمر الشراء ${po.poNumber} — ${po.supplier.name}`, reference: po.poNumber, lines: nonZero([L(m.role(perpetual ? 'INVENTORY' : 'EXP_PURCHASES'), po.total, 0), L(m.role('AP_SUPPLIERS'), 0, po.total, party)]) };
+      return { do: 'post', date: ymd(po.receivedAt), type: 'PURCHASE', description: `استلام أمر الشراء ${po.poNumber} — ${po.supplier.name}`, reference: po.poNumber, lines: nonZero([L(m.role(perpetual ? 'INVENTORY' : 'EXP_PURCHASES'), po.total, 0), L(m.supplier(po.supplierId), 0, po.total, party)]) };
     }
     case 'inv-move': {
       if (!perpetual) return { do: 'skip', note: 'الجرد الدوري: لا تُقيَّد حركات المخزون' };
@@ -415,6 +417,23 @@ async function runQueue(limit: number) {
     console.error('[accounting link]', e);
   }
   return { done, failed };
+}
+
+/** A supplier's own account changed: the entries of their purchases and payments move to it (nothing new is posted). */
+export async function repostSupplier(supplierId: string) {
+  const [pos, pays] = await Promise.all([
+    prisma.purchaseOrder.findMany({ where: { supplierId, status: 'RECEIVED' }, select: { id: true } }),
+    prisma.supplierPayment.findMany({ where: { supplierId }, select: { id: true } }),
+  ]);
+  let n = 0;
+  for (const [kind, ids] of [['po', pos], ['supplier-payment', pays]] as const) {
+    for (const { id } of ids) {
+      if (!(await prisma.journalEntry.findUnique({ where: { sourceKey: `${kind}:${id}` }, select: { id: true } }))) continue;
+      await enqueue(prisma, kind, id); n++;
+    }
+  }
+  if (n) await processPending();
+  return n;
 }
 
 /** Retry failed operations (they are re-queued and processed again; their entries are never duplicated). */

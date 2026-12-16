@@ -22,7 +22,7 @@ import { assetsRouter } from './assets';
 import { analyticsRouter } from './analytics';
 import { bankRecRouter } from './bankrec';
 import { importsRouter } from './imports';
-import { REVENUE_DEFAULT, ROLES, ensureInsuranceAccounts, loadMapping, pinMappings, processPending, resyncFrom, retryFailed } from './link';
+import { REVENUE_DEFAULT, ROLES, ensureInsuranceAccounts, loadMapping, pinMappings, processPending, repostSupplier, resyncFrom, retryFailed } from './link';
 
 /** EmergencyPlus Accounting API. Every route needs `accounting.access` plus its own permission. */
 export const accountingRouter = Router();
@@ -49,7 +49,7 @@ accountingRouter.put('/settings', requirePerm('accounting.settings'), ah(async (
   const current = await getSetting('accounting');
   // Mappings are merged, never replaced: a key sent with an account sets it, a key sent empty (null) removes it, the rest stay.
   const body = { ...(req.body ?? {}) } as Record<string, unknown>;
-  for (const k of ['accountMap', 'methodAccounts', 'expenseAccounts', 'revenueAccounts', 'insuranceAccounts', 'employeeAccounts'] as const) {
+  for (const k of ['accountMap', 'methodAccounts', 'expenseAccounts', 'revenueAccounts', 'insuranceAccounts', 'employeeAccounts', 'supplierAccounts'] as const) {
     const sent = body[k];
     if (!sent || typeof sent !== 'object') continue;
     const merged: Record<string, string> = { ...current[k] };
@@ -59,7 +59,7 @@ accountingRouter.put('/settings', requirePerm('accounting.settings'), ah(async (
   delete body.mappingPinned;
   const value = settingSchemas.accounting.parse({ ...current, ...body });
   // Every mapped account must be a real, active sub-account.
-  const mapped = [...Object.values(value.accountMap), ...Object.values(value.methodAccounts), ...Object.values(value.expenseAccounts), ...Object.values(value.revenueAccounts), ...Object.values(value.insuranceAccounts), ...Object.values(value.employeeAccounts)];
+  const mapped = [...Object.values(value.accountMap), ...Object.values(value.methodAccounts), ...Object.values(value.expenseAccounts), ...Object.values(value.revenueAccounts), ...Object.values(value.insuranceAccounts), ...Object.values(value.employeeAccounts), ...Object.values(value.supplierAccounts)];
   if (mapped.length) {
     const found = await prisma.account.findMany({ where: { id: { in: mapped } } });
     for (const id of new Set(mapped)) {
@@ -82,6 +82,7 @@ accountingRouter.put('/settings', requirePerm('accounting.settings'), ah(async (
   else if ((['accountMap', 'methodAccounts', 'expenseAccounts', 'revenueAccounts', 'insuranceAccounts'] as const).some((k) => JSON.stringify(value[k]) !== JSON.stringify(current[k]))) await retryFailed();
   // An employee's own account changed: their advances and payrolls move to it.
   for (const u of new Set([...Object.keys(value.employeeAccounts), ...Object.keys(current.employeeAccounts)])) if (value.employeeAccounts[u] !== current.employeeAccounts[u]) await repostEmployee(u);
+  for (const x of new Set([...Object.keys(value.supplierAccounts), ...Object.keys(current.supplierAccounts)])) if (value.supplierAccounts[x] !== current.supplierAccounts[x]) await repostSupplier(x);
   res.json(value);
 }));
 

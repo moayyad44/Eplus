@@ -11,7 +11,10 @@ import { nextCounter, pad } from '../../lib/counters';
 import { D, num, r3 } from '../../lib/money';
 import { atTime, dateOnly, ymd } from '../../lib/dates';
 import { recordMovement, resolveWarehouse } from './service';
-import { enqueue } from '../accounting/link';
+import { enqueue, repostSupplier, setMapping } from '../accounting/link';
+import { can } from '../../auth/context';
+import { getSetting } from '../../lib/settings';
+import type { Ctx } from '../../auth/context';
 
 export const suppliersRouter = Router();
 
@@ -24,7 +27,18 @@ const supplierBody = z.object({
   contactPerson: nullableStr(100),
   notes: nullableStr(1000),
   isActive: z.boolean().optional(),
+  /** The supplier's own payable account (only for whoever manages the accounting settings); null = «الموردون». */
+  accountId: z.string().uuid().nullable().optional(),
 });
+
+/** Saves the supplier's own account when it was sent and the user may change accounting settings. */
+async function saveAccount(tx: Prisma.TransactionClient, ctx: Ctx, s: { id: string; name: string }, accountId: string | null | undefined) {
+  if (accountId === undefined || !can(ctx, 'accounting.settings')) return false;
+  const changed = await setMapping(tx, 'supplierAccounts', s.id, accountId).catch((e) => { throw badRequest(e.message); });
+  if (changed) await audit(tx, ctx, { action: 'accounting.settings', entityType: 'setting', entityId: 'accounting', summary: `حساب المورد ${s.name}` });
+  return changed;
+}
+const accountOf = async (id: string) => (await getSetting('accounting')).supplierAccounts[id] ?? null;
 
 /** Supplier balance = received purchase orders − non-voided supplier payments. */
 async function balances(ids: string[]) {
@@ -54,7 +68,8 @@ suppliersRouter.get(
     };
     const [items, total] = await Promise.all([prisma.supplier.findMany({ where, orderBy: { name: 'asc' }, ...paginate(q) }), prisma.supplier.count({ where })]);
     const b = await balances(items.map((i) => i.id));
-    res.json(paged(items.map((i) => ({ ...i, ...b.get(i.id) })), total, q));
+    const accs = (await getSetting('accounting')).supplierAccounts;
+    res.json(paged(items.map((i) => ({ ...i, ...b.get(i.id), accountId: accs[i.id] ?? null })), total, q));
   }),
 );
 
@@ -70,7 +85,7 @@ suppliersRouter.get(
       },
     });
     if (!s) throw notFound();
-    res.json({ ...s, ...(await balances([s.id])).get(s.id) });
+    res.json({ ...s, ...(await balances([s.id])).get(s.id), accountId: await accountOf(s.id) });
   }),
 );
 
@@ -78,13 +93,14 @@ suppliersRouter.post(
   '/',
   requirePerm('suppliers.manage'),
   ah(async (req, res) => {
-    const data = parse(supplierBody, req.body);
+    const { accountId, ...data } = parse(supplierBody, req.body);
     const s = await prisma.$transaction(async (tx) => {
       const row = await tx.supplier.create({ data });
       await audit(tx, req.ctx, { action: 'supplier.create', entityType: 'supplier', entityId: row.id, summary: row.name, after: row });
+      await saveAccount(tx, req.ctx, row, accountId);
       return row;
     });
-    res.status(201).json(s);
+    res.status(201).json({ ...s, accountId: await accountOf(s.id) });
   }),
 );
 
@@ -92,15 +108,19 @@ suppliersRouter.put(
   '/:id',
   requirePerm('suppliers.manage'),
   ah(async (req, res) => {
-    const data = parse(supplierBody.partial(), req.body);
+    const { accountId, ...data } = parse(supplierBody.partial(), req.body);
+    let moved = false;
     const s = await prisma.$transaction(async (tx) => {
       const before = await tx.supplier.findFirst({ where: { id: req.params.id, deletedAt: null } });
       if (!before) throw notFound();
       const row = await tx.supplier.update({ where: { id: before.id }, data });
       await audit(tx, req.ctx, { action: 'supplier.update', entityType: 'supplier', entityId: row.id, before, after: row });
+      moved = await saveAccount(tx, req.ctx, row, accountId);
       return row;
     });
-    res.json(s);
+    // The supplier's earlier purchases and payments move to the newly chosen account.
+    if (moved) await repostSupplier(s.id);
+    res.json({ ...s, accountId: await accountOf(s.id) });
   }),
 );
 

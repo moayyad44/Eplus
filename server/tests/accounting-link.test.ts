@@ -160,6 +160,32 @@ describe('link with EmergencyPlus', () => {
     expect(net([me], 'EXP_MEDICAL_SUPPLIES')).toBeGreaterThan(0);
   });
 
+  it('a supplier linked to its own account: its purchases and payments (old and new) post there, unlinking returns them to «الموردون»', async () => {
+    const sup = await prisma.supplier.findFirstOrThrow({ where: { purchaseOrders: { some: { status: 'RECEIVED' } } } });
+    const ap = await prisma.account.findUniqueOrThrow({ where: { id: acc.AP_SUPPLIERS } });
+    const own = await admin.post('/api/accounting/accounts', { code: '2190', name: `ذمم ${sup.name}`, parentId: ap.parentId });
+    expect(own.status, JSON.stringify(own.body)).toBe(201);
+    const keys = [...(await prisma.purchaseOrder.findMany({ where: { supplierId: sup.id, status: 'RECEIVED' } })).map((p) => `po:${p.id}`), ...(await prisma.supplierPayment.findMany({ where: { supplierId: sup.id } })).map((p) => `supplier-payment:${p.id}`)];
+    const linesOn = async (accountId: string) => (await Promise.all(keys.map(entryOf))).filter(Boolean).flatMap((e) => e!.lines).filter((l) => l.accountId === accountId).length;
+    const before = await linesOn(acc.AP_SUPPLIERS);
+    expect(before).toBeGreaterThan(0);
+
+    const r = await admin.put(`/api/suppliers/${sup.id}`, { accountId: own.body.id });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.accountId).toBe(own.body.id);
+    expect(await linesOn(own.body.id)).toBe(before);
+    expect(await linesOn(acc.AP_SUPPLIERS)).toBe(0);
+    const sp = await admin.post(`/api/suppliers/${sup.id}/payments`, { amount: 1, methodId: cash, paidAt: at });
+    await run();
+    expect((await entryOf(`supplier-payment:${sp.body.id}`))!.lines.find((l) => n(l.debit) > 0)!.accountId).toBe(own.body.id);
+    keys.push(`supplier-payment:${sp.body.id}`);
+
+    expect((await admin.get(`/api/suppliers/${sup.id}`)).body.accountId).toBe(own.body.id);
+    await admin.put(`/api/suppliers/${sup.id}`, { accountId: null });
+    expect(await linesOn(own.body.id)).toBe(0);
+    expect(await linesOn(acc.AP_SUPPLIERS)).toBe(before + 1);
+  });
+
   it('a failure (closed period) is recorded and retried without duplicates', async () => {
     const period = await prisma.fiscalPeriod.findFirstOrThrow({ where: { startDate: { lte: new Date(`${DAY}T00:00:00Z`) }, endDate: { gte: new Date(`${DAY}T00:00:00Z`) } } });
     expect((await admin.post(`/api/accounting/periods/${period.id}/close`)).status).toBe(200);
