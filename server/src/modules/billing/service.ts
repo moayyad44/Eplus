@@ -16,6 +16,7 @@ import { computeCoverage, contractPrice, usableMembership, type MembershipWithCo
 import { assertClaimEditable, cancelClaimWithInvoice, createClaimForInvoice, syncClaimWithInvoice } from '../insurance/claims';
 import { onInvoiceCancel, onInvoiceDateChange, prepareSaleDocs } from '../einvoice/service';
 import { awardForInvoice, clawbackForInvoice } from '../ecoin/earn';
+import { cancelInvoiceMessages, queueInvoiceThanks } from '../whatsapp/service';
 
 export interface InvoiceItemInput {
   serviceId: string;
@@ -241,6 +242,8 @@ export async function issueInvoice(tx: Tx, ctx: Ctx, invoiceId: string) {
   await awardForInvoice(tx, ctx, inv.id);
   // Accounting: revenue and receivables (and the cost of sold items) go to the books.
   await enqueue(tx, 'invoice', inv.id);
+  // WhatsApp: thanks + review request to the patient (once per invoice, sent by the background queue).
+  await queueInvoiceThanks(tx, inv.id, ctx.userId);
   // Nothing left for the patient to pay (e.g. fully covered) → the visit is done.
   if (updated.status === 'PAID' && inv.visitId) {
     const visit = await tx.visit.findUnique({ where: { id: inv.visitId }, select: { status: true } });
@@ -379,6 +382,7 @@ export async function cancelInvoice(tx: Tx, ctx: Ctx, invoiceId: string, reason:
     data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledById: ctx.userId, cancelReason: reason, balance: 0 },
   });
   if (inv.invoiceNumber) await moveStockForInvoice(tx, ctx, inv.id, inv.invoiceNumber, true);
+  await cancelInvoiceMessages(tx, inv.id);
   await audit(tx, ctx, { action: 'invoice.cancel', entityType: 'invoice', entityId: inv.id, summary: `إلغاء الفاتورة ${inv.invoiceNumber ?? '(مسودة)'}: ${reason}`, before: { status: inv.status }, after: { status: 'CANCELLED', reason } });
   await enqueue(tx, 'invoice-cancel', inv.id);
   return updated;

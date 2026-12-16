@@ -1,5 +1,6 @@
 export default {
   patients: {
+    wa: { title: 'رسائل واتساب', service: 'موافق على رسائل الخدمة (الشكر بعد الفاتورة…)', marketing: 'موافق على الرسائل التسويقية (العروض والتهاني)', source: 'آخر تغيير: {{s}}' },
     title: 'المرضى', subtitle: 'سجل المرضى والملفات الطبية', new: 'مريض جديد', edit: 'تعديل بيانات المريض', fileNumber: 'رقم الملف', fullName: 'الاسم الكامل',
     phone: 'رقم الهاتف', altPhone: 'هاتف بديل', gender: 'الجنس', dateOfBirth: 'تاريخ الميلاد', age: 'العمر', nationality: 'الجنسية', nationalId: 'الرقم الوطني',
     address: 'العنوان', bloodType: 'فصيلة الدم', emergencyContact: 'جهة اتصال للطوارئ', emergencyContactName: 'اسم جهة الاتصال', emergencyContactPhone: 'رقم جهة الاتصال',

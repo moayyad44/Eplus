@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   Activity, BarChart3, Boxes, CalendarClock, CalendarDays, ClipboardCheck, ConciergeBell, FileClock, FileText, FlaskConical, History,
-  LayoutDashboard, ListOrdered, Receipt, Settings, ShoppingCart, Truck, UserCog, Users, Wallet, Clock, Plane, CreditCard, ArrowLeftRight, LifeBuoy, ShieldCheck, FileStack, BadgeCheck, Landmark, Building2, PieChart, QrCode, Coins, LayoutGrid, Warehouse, PackageOpen, Calculator, Megaphone,
+  LayoutDashboard, ListOrdered, Receipt, Settings, ShoppingCart, Truck, UserCog, Users, Wallet, Clock, Plane, CreditCard, ArrowLeftRight, LifeBuoy, ShieldCheck, FileStack, BadgeCheck, Landmark, Building2, PieChart, QrCode, Coins, LayoutGrid, Warehouse, PackageOpen, Calculator, Megaphone, MessageCircle,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -29,6 +29,7 @@ export const NAV: NavSection[] = [
       { to: '/patients', label: 'nav.patients', icon: i(Users), any: ['patients.view'] },
       { to: '/appointments', label: 'nav.appointments', icon: i(CalendarDays), any: ['appointments.view'] },
       { to: '/growth', label: 'growth.open', icon: i(Megaphone), any: ['growth.access'], newTab: true },
+      { to: '/whatsapp', label: 'nav.whatsapp', icon: i(MessageCircle), any: ['whatsapp.view', 'whatsapp.settings'] },
     ],
   },
   {

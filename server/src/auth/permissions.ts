@@ -107,6 +107,10 @@ export const PERMISSIONS = {
   'ecoin.view_all': { module: 'ecoin', description: 'الاطلاع على محافظ جميع الأطباء والعمليات والتقارير' },
   'ecoin.manage': { module: 'ecoin', description: 'إعدادات E Coin وأسعار الشفتات وإلغاء العمليات الخاطئة' },
   'ecoin.adjust': { module: 'ecoin', description: 'تعديل رصيد طبيب يدوياً (بسبب إلزامي)' },
+  // WhatsApp messages to patients (manager only unless given explicitly)
+  'whatsapp.view': { module: 'whatsapp', description: 'عرض سجل رسائل واتساب المرسلة للمرضى' },
+  'whatsapp.send': { module: 'whatsapp', description: 'إعادة إرسال رسائل واتساب الفاشلة وإلغاء المنتظرة' },
+  'whatsapp.settings': { module: 'whatsapp', description: 'إعدادات واتساب ونصوص الرسائل والرسائل التجريبية' },
   // EmergencyPlus Accounting
   // AI Growth & Patient Acquisition
   'growth.access': { module: 'growth', description: 'الدخول إلى نظام النمو واستقطاب المرضى' },

@@ -214,6 +214,16 @@ model Patient {
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
   deletedAt                DateTime?
+  /// WhatsApp: service messages (invoice thanks…) and marketing (campaigns, greetings) are agreed separately.
+  /// Every patient agrees by default (clinic policy); staff can withdraw either, and «stop» withdraws marketing.
+  waServiceConsent         Boolean   @default(true)
+  waServiceConsentAt       DateTime? @default(now())
+  waServiceRevokedAt       DateTime?
+  waMarketingConsent       Boolean   @default(true)
+  waMarketingConsentAt     DateTime? @default(now())
+  waMarketingRevokedAt     DateTime?
+  /// Where the last consent change came from (automatic at registration, a staff member, the patient's «stop»).
+  waConsentSource          String?   @default("تلقائي عند التسجيل")
 
   allergies      Allergy[]
   histories      MedicalHistory[]
@@ -232,6 +242,7 @@ model Patient {
   authorizations InsuranceAuthorization[]
   claims         InsuranceClaim[]
   growthLeads    GrowthLead[]
+  waMessages     WaMessage[]
 
   @@index([phone])
   @@index([altPhone])
@@ -953,6 +964,7 @@ model Invoice {
   insuranceContract InsuranceContract? @relation(fields: [insuranceContractId], references: [id])
   claim             InsuranceClaim?
   einvoices         EInvoice[]
+  waMessages        WaMessage[]
 
   @@index([status, issuedAt])
   @@index([insuranceCompanyId, issuedAt])
@@ -3609,4 +3621,72 @@ model GrowthCmoMessage {
 
   @@index([userId, createdAt])
   @@map("growth_cmo_messages")
+}
+
+// ───────────── WhatsApp messages to patients (invoice thanks, campaigns, greetings) ─────────────
+
+enum WaMessageKind {
+  INVOICE_THANKS
+  CAMPAIGN
+  OCCASION
+  BIRTHDAY
+  TEST
+}
+
+enum WaMessageCategory {
+  SERVICE
+  MARKETING
+}
+
+enum WaMessageStatus {
+  PENDING
+  SENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  CANCELLED
+  SKIPPED
+}
+
+/// One WhatsApp message started by the clinic. Sent by the background queue through the cloud engine (Meta's
+/// official API, approved template). Never sent twice: one row per purpose (dedupeKey), and the engine ignores a
+/// second request for the same row.
+model WaMessage {
+  id               String            @id @default(uuid())
+  /// The purpose, e.g. "invoice:<id>": a second request for the same purpose is ignored.
+  dedupeKey        String            @unique
+  kind             WaMessageKind
+  category         WaMessageCategory
+  patientId        String?
+  invoiceId        String?
+  /// International number as sent (e.g. 962791234567); null when the patient has no usable number.
+  phone            String?
+  templateName     String
+  templateLanguage String
+  /// Template variables in order ({{1}}, {{2}}…).
+  params           Json
+  /// The text as the patient reads it.
+  body             String
+  status           WaMessageStatus   @default(PENDING)
+  error            String?
+  attempts         Int               @default(0)
+  nextAttemptAt    DateTime          @default(now())
+  platformId       String?           @unique
+  sentAt           DateTime?
+  deliveredAt      DateTime?
+  readAt           DateTime?
+  failedAt         DateTime?
+  createdById      String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  patient Patient? @relation(fields: [patientId], references: [id])
+  invoice Invoice? @relation(fields: [invoiceId], references: [id])
+
+  @@index([status, nextAttemptAt])
+  @@index([patientId, createdAt])
+  @@index([invoiceId])
+  @@index([createdAt])
+  @@map("wa_messages")
 }

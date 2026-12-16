@@ -21,5 +21,6 @@ import accountingOps from './accountingOps';
 import reportsExtra from './reportsExtra';
 import policy from './policy';
 import growth from './growth';
+import whatsapp from './whatsapp';
 
-export default { ...common, ...enums, ...patients, ...queue, ...visit, ...appointments, ...lab, ...billing, ...dashboard, ...inventory, ...staff, ...reports, ...settings, ...system, ...print, ...insurance, ...einvoice, ...ecoin, ...accounting, ...accountingOps, ...reportsExtra, ...policy, ...growth };
+export default { ...common, ...enums, ...patients, ...queue, ...visit, ...appointments, ...lab, ...billing, ...dashboard, ...inventory, ...staff, ...reports, ...settings, ...system, ...print, ...insurance, ...einvoice, ...ecoin, ...accounting, ...accountingOps, ...reportsExtra, ...policy, ...growth, ...whatsapp };

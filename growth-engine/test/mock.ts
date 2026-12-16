@@ -45,6 +45,7 @@ function brain(body: any): object { // eslint-disable-line @typescript-eslint/no
 }
 
 export async function startMock(): Promise<Mock> {
+  let seq = 0; // Meta's ids never repeat, even when a test clears the recorded sends
   const state = { sends: [] as Recorded[], ai: [] as Recorded[], stt: 0, failAi: false };
   const server = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
@@ -70,7 +71,7 @@ export async function startMock(): Promise<Mock> {
         const body = JSON.parse(raw.toString());
         state.sends.push({ path, body, headers: req.headers });
         if (body.to === '962700000000') return send(400, { error: { message: 'Recipient not allowed', code: 131030 } });
-        return path.includes('/me/') ? send(200, { recipient_id: body.recipient.id, message_id: `m_${state.sends.length}` }) : send(200, { messages: [{ id: `wamid.out${state.sends.length}` }] });
+        return path.includes('/me/') ? send(200, { recipient_id: body.recipient.id, message_id: `m_${state.sends.length}` }) : send(200, { messages: [{ id: `wamid.out${++seq}` }] });
       }
       if (path.endsWith('/media-1')) return send(200, { url: `http://${req.headers.host}/download/media-1`, mime_type: 'audio/ogg' });
       if (path === '/download/media-1') return send(200, Buffer.from('OggS-fake'), 'audio/ogg');

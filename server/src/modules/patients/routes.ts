@@ -36,7 +36,24 @@ const patientBody = z.object({
   emergencyContactRelation: nullableStr(60),
   notes: nullableStr(2000),
   familyHistory: nullableStr(2000),
+  /** WhatsApp consent: service messages (invoices) and marketing (campaigns, greetings), each on its own. */
+  waServiceConsent: z.boolean().optional(),
+  waMarketingConsent: z.boolean().optional(),
 });
+
+/** Consent switches → the dates and source that go with them (only for what actually changed). */
+function consentChanges(ctx: { userName: string }, body: { waServiceConsent?: boolean; waMarketingConsent?: boolean }, before?: { waServiceConsent: boolean; waMarketingConsent: boolean }) {
+  const now = new Date();
+  const out: Prisma.PatientUpdateInput = {};
+  const source = `الموظف: ${ctx.userName}`;
+  if (body.waServiceConsent !== undefined && body.waServiceConsent !== (before?.waServiceConsent ?? true)) {
+    Object.assign(out, body.waServiceConsent ? { waServiceConsentAt: now, waServiceRevokedAt: null } : { waServiceRevokedAt: now }, { waConsentSource: source });
+  }
+  if (body.waMarketingConsent !== undefined && body.waMarketingConsent !== (before?.waMarketingConsent ?? true)) {
+    Object.assign(out, body.waMarketingConsent ? { waMarketingConsentAt: now, waMarketingRevokedAt: null } : { waMarketingRevokedAt: now }, { waConsentSource: source });
+  }
+  return out;
+}
 
 export const patientListSelect = {
   id: true, fileNumber: true, fullName: true, phone: true, altPhone: true, gender: true, dateOfBirth: true,
@@ -115,7 +132,7 @@ patientsRouter.post(
     }
     const patient = await prisma.$transaction(async (tx) => {
       const n = await nextCounter(tx, 'patient_file');
-      const p = await tx.patient.create({ data: { ...data, fileNumber: pad(n, 6), createdById: req.ctx.userId } });
+      const p = await tx.patient.create({ data: { ...data, ...(consentChanges(req.ctx, data) as object), fileNumber: pad(n, 6), createdById: req.ctx.userId } });
       await audit(tx, req.ctx, { action: 'patient.create', entityType: 'patient', entityId: p.id, summary: `تسجيل المريض ${p.fullName} (${p.fileNumber})`, after: p });
       return p;
     });
@@ -170,7 +187,7 @@ patientsRouter.put(
       if (dup) throw new AppError(409, 'DUPLICATE_PATIENT', `الرقم الوطني مسجل للمريض ${dup.fullName} (${dup.fileNumber})`);
     }
     const patient = await prisma.$transaction(async (tx) => {
-      const p = await tx.patient.update({ where: { id: before.id }, data: body });
+      const p = await tx.patient.update({ where: { id: before.id }, data: { ...body, ...consentChanges(req.ctx, body, before) } });
       await audit(tx, req.ctx, { action: 'patient.update', entityType: 'patient', entityId: p.id, summary: `تعديل بيانات ${p.fullName}`, before, after: p });
       return p;
     });

@@ -21,7 +21,16 @@ export async function handleIncoming(env: Env, item: Incoming) {
 
   if (item.kind === 'status') {
     const row = await env.DB.prepare('SELECT m.*, c.test FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.platform_id = ?').bind(item.platformId).first<{ id: string; conversation_id: string; test: number }>();
-    if (!row) return;
+    if (!row) {
+      // A message the clinic started (invoice thanks, campaign…): its status goes back under the clinic's ref.
+      const n = await env.DB.prepare('SELECT ref FROM notifications WHERE platform_id = ?').bind(item.platformId).first<{ ref: string }>();
+      if (!n) return;
+      await env.DB.prepare('UPDATE notifications SET status = ? WHERE ref = ?').bind(item.status ?? null, n.ref).run();
+      if (item.status === 'failed' || item.status === 'read' || item.status === 'delivered') {
+        await emit(env, null, 'notify_status', { ref: n.ref, platformId: item.platformId, status: item.status, error: item.error ?? null, at: item.at }, `nst:${item.platformId}:${item.status}`);
+      }
+      return;
+    }
     await env.DB.prepare('UPDATE messages SET status = ? WHERE id = ?').bind(item.status ?? null, row.id).run();
     if (item.status === 'failed' || item.status === 'read' || item.status === 'delivered') {
       await emit(env, { id: row.conversation_id, test: row.test }, 'status', { messageId: row.id, platformId: item.platformId, status: item.status, error: item.error ?? null }, `st:${item.platformId}:${item.status}`);

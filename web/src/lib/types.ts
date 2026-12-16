@@ -32,6 +32,8 @@ export interface Patient extends PatientLite {
   outstandingBalance: number | null;
   nextAppointment: { id: string; startAt: string; doctor: { fullName: string } } | null;
   canViewMedical: boolean;
+  /** WhatsApp consent (service messages / marketing), with when and how it last changed. */
+  waServiceConsent?: boolean; waMarketingConsent?: boolean; waServiceRevokedAt?: string | null; waMarketingRevokedAt?: string | null; waConsentSource?: string | null;
 }
 
 export interface Service { id: string; code: string; name: string; category: ServiceCategory; price: number; taxRate: number; allowPriceEdit: boolean; isActive: boolean; inventoryItemId: string | null }

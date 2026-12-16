@@ -10,6 +10,7 @@ import { loadConnections, saveConnections } from './connections';
 import { EngineError, engineCall, engineReady, pushSecrets, snapshotHash } from './engine';
 import { cleanPhone, recordContact, resolveLead, statusSideEffects } from './leads';
 import { askQuestion } from './questions';
+import { applyNotifyStatus, revokeMarketingByPhone } from '../whatsapp/service';
 
 /** Sync state (key "growth.sync"): where the clinic is in the engine's outbox, and health. */
 const STATE = 'growth.sync';
@@ -182,6 +183,8 @@ export async function applyEvent(e: Ev, cfg: GrowthConfig) {
         break;
       }
       case 'dnc': {
+        // Patients with this WhatsApp number stop receiving campaigns and greetings too.
+        if (c!.channel === 'WHATSAPP') await revokeMarketingByPhone(tx, c!.externalId);
         const { lead } = await leadOf(tx, c!, cfg);
         await tx.growthLead.update({ where: { id: lead.id }, data: { doNotContact: true, doNotContactAt: new Date(), nextFollowUpAt: null, marketingConsent: false } });
         await activity(tx, lead.id, 'do_not_contact', c!.channel, 'طلب العميل عدم التواصل معه');
@@ -196,6 +199,10 @@ export async function applyEvent(e: Ev, cfg: GrowthConfig) {
       case 'status': {
         const m = await tx.growthMessage.findUnique({ where: { engineId: e.messageId } });
         if (m) await tx.growthMessage.update({ where: { id: m.id }, data: { status: e.status, ...(e.error && { meta: { ...((m.meta as object) ?? {}), error: e.error } }) } });
+        break;
+      }
+      case 'notify_status': {
+        await applyNotifyStatus(tx, e as unknown as { ref: string; status: string; error?: string | null; at?: number });
         break;
       }
       case 'usage': {

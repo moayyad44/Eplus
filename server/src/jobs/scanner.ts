@@ -13,6 +13,7 @@ import { expireStaleRequests } from '../modules/shiftx/actions';
 import { runGrowthSync, pruneEventLog } from '../modules/growth/sync';
 import { runFollowUps, syncLeadsWithAppointments } from '../modules/growth/followup';
 import { runScheduledReports } from '../modules/growth/cmo';
+import { processWaQueue } from '../modules/whatsapp/service';
 
 /**
  * Periodic scanner that turns data conditions into notifications and keeps time-based states current.
@@ -137,5 +138,7 @@ export function startJobs() {
   const einv = setInterval(() => processQueue().catch((e) => console.error('[einvoice]', (e as Error)?.message)), 60_000);
   // AI Growth: exchange with the cloud engine (outbound only) every 15 seconds; idle until it is connected.
   const growth = setInterval(() => runGrowthSync().catch((e) => console.error('[growth sync]', (e as Error)?.message)), 15_000);
-  return { scan, einv, growth };
+  // WhatsApp to patients: due messages every 30 seconds (they wait while off, not connected or outside hours).
+  const wa = setInterval(() => processWaQueue().catch((e) => console.error('[whatsapp]', (e as Error)?.message)), 30_000);
+  return { scan, einv, growth, wa };
 }

@@ -26,6 +26,7 @@ import { billingRouter } from './modules/billing/routes';
 import { cashierRouter } from './modules/billing/cashier';
 import { accountingRouter } from './modules/accounting/routes';
 import { growthRouter } from './modules/growth/routes';
+import { whatsappRouter } from './modules/whatsapp/routes';
 import { expensesRouter } from './modules/expenses/routes';
 import { inventoryRouter } from './modules/inventory/routes';
 import { warehousesRouter } from './modules/inventory/warehouses';
@@ -109,6 +110,7 @@ export function createApp() {
   api.use('/roles', rolesRouter);
   api.use('/settings', settingsRouter);
   api.use('/patients', patientsRouter);
+  api.use('/whatsapp', whatsappRouter);
   api.use('/visits', visitsRouter);
   api.use('/', clinicalRouter);
   api.use('/lab', labRouter);

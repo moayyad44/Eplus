@@ -8,11 +8,12 @@ import { api, ApiError } from '@/lib/api';
 import { useApiMutation } from '@/lib/hooks';
 import type { Patient, PatientLite } from '@/lib/types';
 import { useAuth } from '@/lib/auth';
-import { Button, Dialog, Field, Input, Select, Textarea } from '@/components/ui';
+import { Button, Checkbox, Dialog, Field, Input, Select, Textarea } from '@/components/ui';
 
 type Values = {
   fullName: string; phone: string; altPhone: string; gender: string; dateOfBirth: string; nationality: string; nationalId: string; address: string;
   bloodType: string; emergencyContactName: string; emergencyContactPhone: string; emergencyContactRelation: string; notes: string; familyHistory: string;
+  waServiceConsent: boolean; waMarketingConsent: boolean;
 };
 
 const toValues = (p?: Partial<Patient>, phone?: string): Values => ({
@@ -20,6 +21,7 @@ const toValues = (p?: Partial<Patient>, phone?: string): Values => ({
   nationality: p?.nationality ?? 'أردني', nationalId: p?.nationalId ?? '', address: p?.address ?? '', bloodType: p?.bloodType ?? '',
   emergencyContactName: p?.emergencyContactName ?? '', emergencyContactPhone: p?.emergencyContactPhone ?? '', emergencyContactRelation: p?.emergencyContactRelation ?? '',
   notes: p?.notes ?? '', familyHistory: p?.familyHistory ?? '',
+  waServiceConsent: p?.waServiceConsent ?? true, waMarketingConsent: p?.waMarketingConsent ?? true,
 });
 
 /** Create / edit patient. Handles the duplicate-patient response from the API. */
@@ -112,6 +114,12 @@ export function PatientFormDialog({ open, onClose, patient, initialPhone, onSave
               {can('medical.history.manage') && (
                 <Field label={t('patients.familyHistory')} className="sm:col-span-2"><Textarea value={v.familyHistory} onChange={set('familyHistory')} rows={2} /></Field>
               )}
+              <Field label={t('patients.wa.title')} className="sm:col-span-2" hint={patient?.waConsentSource ? t('patients.wa.source', { s: patient.waConsentSource }) : undefined}>
+                <div className="flex flex-wrap gap-x-6 gap-y-2 pt-1">
+                  <Checkbox label={t('patients.wa.service')} checked={v.waServiceConsent} onChange={(e) => setV({ ...v, waServiceConsent: e.target.checked })} />
+                  <Checkbox label={t('patients.wa.marketing')} checked={v.waMarketingConsent} onChange={(e) => setV({ ...v, waMarketingConsent: e.target.checked })} />
+                </div>
+              </Field>
             </>
           )}
           <button type="submit" className="hidden" />

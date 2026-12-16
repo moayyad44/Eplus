@@ -86,6 +86,28 @@ export async function handleSync(env: Env, req: Request, path: string, ctx: Exec
         return json({ error: e instanceof SendError ? `رفضت ميتا الإرسال: ${e.message}` : String(e), code: 'SEND_FAILED' }, 502);
       }
     }
+    case 'POST /sync/notify': {
+      // A message started by the clinic to a patient's number: always an approved template (Meta's rule for the first
+      // message). Idempotent by ref: asking again for the same ref returns the first result without sending.
+      const ref = typeof body.ref === 'string' ? body.ref.trim().slice(0, 120) : '';
+      const to = typeof body.to === 'string' ? body.to.replace(/\D/g, '') : '';
+      const template = body.template as { name?: string; language?: string; params?: unknown[] } | undefined;
+      if (!ref) return json({ error: 'ref مطلوب' }, 400);
+      if (!/^\d{8,15}$/.test(to)) return json({ error: 'رقم الهاتف غير صالح', code: 'BAD_NUMBER' }, 400);
+      if (!template?.name || !template.language) return json({ error: 'اسم القالب ولغته مطلوبان', code: 'NO_TEMPLATE' }, 400);
+      const done = await env.DB.prepare('SELECT platform_id, status FROM notifications WHERE ref = ?').bind(ref).first<{ platform_id: string | null; status: string | null }>();
+      if (done) return json({ ok: true, platformId: done.platform_id, status: done.status, duplicate: true });
+      try {
+        const secrets = await getSecrets(env);
+        const params = (template.params ?? []).map((p) => String(p ?? '').replace(/\s*\n\s*/g, ' ').trim() || '-');
+        const ids = await send(env, secrets, 'WHATSAPP', to, { template: { name: template.name, language: template.language, params } });
+        await env.DB.prepare('INSERT INTO notifications (ref, platform_id, to_number, status, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(ref) DO NOTHING')
+          .bind(ref, ids[0] || null, to, 'sent', Date.now()).run();
+        return json({ ok: true, platformId: ids[0] || null, status: 'sent' });
+      } catch (e) {
+        return json({ error: e instanceof SendError ? `رفضت ميتا الإرسال: ${e.message}` : String(e), code: 'SEND_FAILED' }, 502);
+      }
+    }
     case 'POST /sync/mode': {
       const conv = await getConversation(env, String(body.conversationId ?? ''));
       if (!conv) return json({ error: 'المحادثة غير موجودة على المحرّك' }, 404);
@@ -132,6 +154,8 @@ export async function cleanup(env: Env) {
   for (const c of old.results) {
     await env.DB.batch([env.DB.prepare('DELETE FROM messages WHERE conversation_id = ?').bind(c.id), env.DB.prepare('DELETE FROM conversations WHERE id = ?').bind(c.id)]);
   }
+  // Delivery / read of a clinic message arrives within days; the clinic keeps the record itself.
+  await env.DB.prepare('DELETE FROM notifications WHERE created_at < ?').bind(Date.now() - 45 * DAY).run();
   await env.DB.prepare('DELETE FROM usage WHERE day < ?').bind(dayIn(snap.config.timezone, new Date(Date.now() - 400 * DAY))).run();
   return old.results.length;
 }

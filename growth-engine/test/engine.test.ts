@@ -238,6 +238,54 @@ describe('staff actions from EmergencyPlus', () => {
   });
 });
 
+describe('clinic-started messages (invoice thanks, campaigns)', () => {
+  const statusHook = (id: string, status: string, errors?: object[]) => ({
+    object: 'whatsapp_business_account',
+    entry: [{ id: 'waba', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', metadata: { phone_number_id: 'PNID' }, statuses: [{ id, status, recipient_id: '962791112222', timestamp: String(Math.floor(Date.now() / 1000)), ...(errors && { errors }) }] } }] }],
+  });
+
+  it('sends an approved template to a number, once per ref, and reports delivery / read back to the clinic', async () => {
+    mock.sends.length = 0;
+    const body = { ref: 'wa:inv-1', to: '962791112222', template: { name: 'invoice_thanks', language: 'ar', params: ['سامي', 'https://maps.app.goo.gl/x'] } };
+    const r = await (await post('/sync/notify', body)).json();
+    expect(r.ok).toBe(true);
+    expect(r.platformId).toMatch(/^wamid\.out/);
+    expect(mock.sends).toHaveLength(1);
+    expect(mock.sends[0].body.type).toBe('template');
+    expect(mock.sends[0].body.template.name).toBe('invoice_thanks');
+    expect(mock.sends[0].body.template.components[0].parameters.map((p: { text: string }) => p.text)).toEqual(['سامي', 'https://maps.app.goo.gl/x']);
+    // Asked again (lost answer, server restart): nothing more is sent.
+    const again = await (await post('/sync/notify', body)).json();
+    expect(again.duplicate).toBe(true);
+    expect(again.platformId).toBe(r.platformId);
+    expect(mock.sends).toHaveLength(1);
+
+    await webhook(statusHook(r.platformId, 'delivered'));
+    await webhook(statusHook(r.platformId, 'read'));
+    const evs: { [k: string]: any }[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
+    await until(async () => { evs.push(...(await pull()).filter((x) => x.type === 'notify_status')); return evs.length >= 2; });
+    expect(evs.map((e) => e.status).sort()).toEqual(['delivered', 'read']);
+    expect(evs.every((e) => e.ref === 'wa:inv-1')).toBe(true);
+  });
+
+  it('a failure reported by Meta later comes back with its reason; refusals and bad input are clear', async () => {
+    const r = await (await post('/sync/notify', { ref: 'wa:inv-2', to: '962791112222', template: { name: 'invoice_thanks', language: 'ar' } })).json();
+    await webhook(statusHook(r.platformId, 'failed', [{ code: 131026, title: 'Message undeliverable' }]));
+    const ev = await until(async () => (await pull()).find((e) => e.type === 'notify_status' && e.ref === 'wa:inv-2'));
+    expect(ev.status).toBe('failed');
+    expect(ev.error).toContain('131026');
+
+    const refused = await post('/sync/notify', { ref: 'wa:inv-3', to: '962700000000', template: { name: 'x', language: 'ar' } });
+    expect(refused.status).toBe(502);
+    expect((await refused.json()).error).toContain('Recipient not allowed');
+    // Not recorded as sent: the clinic may try again later.
+    const retry = await post('/sync/notify', { ref: 'wa:inv-3', to: '962700000000', template: { name: 'x', language: 'ar' } });
+    expect(retry.status).toBe(502);
+    expect((await post('/sync/notify', { ref: 'wa:inv-4', to: '12', template: { name: 'x', language: 'ar' } })).status).toBe(400);
+    expect((await post('/sync/notify', { ref: 'wa:inv-5', to: '962791112222' })).status).toBe(400);
+  });
+});
+
 describe('Messenger / Instagram', () => {
   it('Messenger message answered on the page; Instagram switched off in settings stays unanswered', async () => {
     mock.sends.length = 0;

@@ -52,6 +52,7 @@ const InsuranceCompanies = p(() => import('./pages/insurance/Companies'));
 const InsuranceCompanyDetail = p(() => import('./pages/insurance/CompanyDetail'));
 const InsuranceReports = p(() => import('./pages/insurance/Reports'));
 const EInvoicePage = p(() => import('./pages/einvoice/EInvoicePage'));
+const WhatsAppPage = p(() => import('./pages/whatsapp/WhatsAppPage'));
 const ShiftBoard = p(() => import('./pages/staff/ShiftBoard'));
 const ECoinPage = p(() => import('./pages/ecoin/ECoinPage'));
 const Notifications = p(() => import('./pages/system/Notifications'));
@@ -207,6 +208,7 @@ export default function App() {
         <Route path="billing/cashier" element={<Guard any={['cashier.view']}><Cashier /></Guard>} />
         <Route path="billing/payments" element={<Guard any={['cashier.view', 'payments.create']}><Payments /></Guard>} />
         <Route path="einvoice" element={<Guard any={['einvoice.view', 'einvoice.settings']}><EInvoicePage /></Guard>} />
+        <Route path="whatsapp" element={<Guard any={['whatsapp.view', 'whatsapp.settings']}><WhatsAppPage /></Guard>} />
         <Route path="expenses" element={<Guard any={['expenses.view']}><Expenses /></Guard>} />
         <Route path="insurance" element={<Guard any={['insurance.report.view']}><InsuranceDashboard /></Guard>} />
         <Route path="insurance/claims" element={<Guard any={['insurance.view']}><InsuranceClaims /></Guard>} />
