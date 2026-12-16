@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { CheckCircle2, Copy, Pencil, Trash2 } from 'lucide-react';
+import { CheckCircle2, Copy, Pencil, Printer, Trash2 } from 'lucide-react';
 import { AccountCombo, resolveAccount } from './AccountCombo';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
@@ -14,7 +14,7 @@ import { JTYPES, STATUS_TONE, amt, amt0, today, useAccounts } from '@/lib/accoun
 import { Badge, Button, Card, CardHeader, ErrorState, Field, IconButton, Input, PageHeader, PageLoader, Select, useConfirm } from '@/components/ui';
 
 interface Line { accountId: string; debit: string; credit: string; description: string; partyName: string }
-interface Entry {
+export interface Entry {
   id: string; number: string; date: string; type: string; status: string; description: string; reference: string | null; sourceType: string | null; sourceId: string | null; version: number;
   createdById: string | null; createdBy: string | null; updatedBy: string | null; postedBy: string | null; deletedBy: string | null; createdAt: string; updatedAt: string; postedAt: string | null; deletedAt: string | null; totalDebit: string;
   lines: { id: string; accountId: string; debit: string; credit: string; description: string | null; partyName: string | null; account: { code: string; name: string } }[];
@@ -213,6 +213,7 @@ function View({ entry: e }: { entry: Entry }) {
         title={<span className="flex items-center gap-2"><span dir="ltr">{e.number}</span><Badge tone={STATUS_TONE[e.status]} dot={false}>{t(`acc.status.${e.status}`)}</Badge>{auto && <Badge tone="info" dot={false}>{t('acc.source.auto')}</Badge>}</span>}
         subtitle={`${fmtDay(e.date)} · ${t(`acc.jtype.${e.type}`)}`}
         actions={<>
+          {e.status !== 'DELETED' && <Button variant="outline" icon={<Printer className="h-4 w-4" />} onClick={() => window.open(`/print/journal/${e.id}`, '_blank')}>{t('acc.journal.print')}</Button>}
           {e.status === 'DRAFT' && can('accounting.journal.approve') && <Button variant="success" icon={<CheckCircle2 className="h-4 w-4" />} loading={approve.isPending} onClick={() => approve.mutate(undefined)}>{t('acc.journal.approve')}</Button>}
           {canEdit && <Button variant="outline" icon={<Pencil className="h-4 w-4" />} onClick={() => nav(`/accounting/journal/${e.id}?edit=1`)}>{t('common.edit')}</Button>}
           {can('accounting.journal.create') && !auto && <Button variant="ghost" icon={<Copy className="h-4 w-4" />} onClick={() => nav(`/accounting/journal/new?copy=${e.id}`)}>{t('acc.journal.copy')}</Button>}

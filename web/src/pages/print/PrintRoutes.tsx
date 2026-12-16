@@ -9,12 +9,14 @@ import { isTouchDevice, sharePdf } from '@/lib/sharePdf';
 import clsx from 'clsx';
 import { api, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { fmtDate, fmtDateTime, money, num, qty, unitMoney } from '@/lib/format';
+import { fmtDay, fmtDate, fmtDateTime, money, num, qty, unitMoney } from '@/lib/format';
 import type { Invoice } from '@/lib/billing';
 import type { Patient } from '@/lib/types';
 import { bp, type LabOrder, type ReportFields, type RxItem, type TimelineVisit } from '@/lib/clinical';
 import { ErrorState, PageLoader } from '@/components/ui';
 import type { TransferDoc } from '@/pages/inventory/TransferDetail';
+import { amt, amt0 } from '@/lib/accounting';
+import type { Entry as JournalDoc } from '@/pages/accounting/JournalEntry';
 
 type Settings = { clinic: { name: string; nameEn: string; address: string; phone: string; email: string; taxNumber: string; reportFooter: string; logoKey: string | null }; financial: { invoiceFooter: string }; medical: { prescriptionFooter: string; reportDoctorName?: string } };
 const useSettings = () => useQuery({ queryKey: ['settings-public'], queryFn: () => api.get<Settings>('/settings/public'), staleTime: 5 * 60_000 });
@@ -546,6 +548,63 @@ function PatientPrint() {
   );
 }
 
+/** A journal entry: header, lines with totals, who made / approved it, signatures. */
+function JournalPrint() {
+  const { id } = useParams();
+  const { t } = useTranslation();
+  const q = useQuery({ queryKey: ['acc', 'entry', id], queryFn: () => api.get<JournalDoc>(`/accounting/journal/${id}`) });
+  const d = q.data;
+  if (q.error) return <ErrorState error={q.error} />;
+  const sumD = d?.lines.reduce((s, l) => s + Number(l.debit), 0) ?? 0, sumC = d?.lines.reduce((s, l) => s + Number(l.credit), 0) ?? 0;
+  const hasNote = !!d?.lines.some((l) => l.description || l.partyName);
+  return (
+    <Shell title={d ? t(`acc.jtype.${d.type}`) : t('acc.journal.printTitle')} ready={!!d}>
+      {d && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-x-4 gap-y-1.5 rounded-lg border border-gray-300 p-2.5">
+            <Row k={t('acc.journal.number')} v={<span dir="ltr">{d.number}</span>} />
+            <Row k={t('common.date')} v={fmtDay(d.date)} />
+            <Row k={t('acc.journal.status')} v={<>{t(`acc.status.${d.status}`)}{d.sourceType && ` · ${t('acc.journal.autoFrom')}`}</>} />
+            <div className="col-span-2"><Row k={t('acc.f.statement')} v={d.description} /></div>
+            <Row k={t('acc.f.reference')} v={d.reference} />
+          </div>
+          <table className="w-full border-collapse text-[12px]">
+            <thead><tr className="bg-primary-50">
+              <th className={clsx(td, 'w-8')}>#</th><th className={clsx(td, 'w-24 text-start')}>{t('acc.f.code')}</th><th className={clsx(td, 'text-start')}>{t('acc.f.name')}</th>
+              <th className={clsx(td, 'w-28 text-end')}>{t('acc.f.debit')}</th><th className={clsx(td, 'w-28 text-end')}>{t('acc.f.credit')}</th>
+              {hasNote && <th className={clsx(td, 'text-start')}>{t('acc.f.lineNote')}</th>}
+            </tr></thead>
+            <tbody>{d.lines.map((l, n) => (
+              <tr key={l.id}>
+                <td className={clsx(td, 'text-center')}>{n + 1}</td>
+                <td className={td}><span dir="ltr" className="font-mono">{l.account.code}</span></td>
+                <td className={td}>{l.account.name}</td>
+                <td className={clsx(td, 'text-end tabular-nums')}><span dir="ltr">{amt(l.debit)}</span></td>
+                <td className={clsx(td, 'text-end tabular-nums')}><span dir="ltr">{amt(l.credit)}</span></td>
+                {hasNote && <td className={td}>{l.description}{l.partyName && <span className="block text-gray-600">{l.partyName}</span>}</td>}
+              </tr>
+            ))}</tbody>
+            <tfoot><tr className="bg-gray-50 font-bold">
+              <td colSpan={3} className={clsx(td, 'text-end')}>{t('acc.f.total')}</td>
+              <td className={clsx(td, 'text-end tabular-nums')}><span dir="ltr">{amt0(sumD)}</span></td>
+              <td className={clsx(td, 'text-end tabular-nums')}><span dir="ltr">{amt0(sumC)}</span></td>
+              {hasNote && <td className={td}>{Math.round((sumD - sumC) * 1000) === 0 ? `✓ ${t('acc.journal.balanced')}` : ''}</td>}
+            </tr></tfoot>
+          </table>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-gray-700">
+            <p>{t('acc.f.createdBy')}: <b>{d.createdBy ?? '—'}</b> · {fmtDateTime(d.createdAt)}</p>
+            <p>{t('acc.f.postedBy')}: <b>{d.postedBy ?? '—'}</b>{d.postedAt && <> · {fmtDateTime(d.postedAt)}</>}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-10 pt-10 text-center text-xs">
+            <div><p className="mb-8 font-semibold">{t('acc.journal.accountant')}</p><p className="border-t border-gray-400 pt-1">{t('print.signature')}</p></div>
+            <div><p className="mb-8 font-semibold">{t('acc.journal.financialManager')}</p><p className="border-t border-gray-400 pt-1">{t('print.signature')}</p></div>
+          </div>
+        </div>
+      )}
+    </Shell>
+  );
+}
+
 export default function PrintRoutes() {
   const { me, loading } = useAuth();
   const loc = useLocation();
@@ -562,6 +621,7 @@ export default function PrintRoutes() {
       <Route path="medical-report/:id" element={<MedicalReportPrint />} />
       <Route path="lab/:id" element={<LabPrint />} />
       <Route path="patient/:id" element={<PatientPrint />} />
+      <Route path="journal/:id" element={<JournalPrint />} />
     </Routes>
   );
 }

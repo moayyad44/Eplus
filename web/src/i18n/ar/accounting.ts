@@ -26,6 +26,7 @@ export default {
       deleteConfirm: 'حذف الحساب «{{name}}»؟ (مسموح فقط لحساب لم تُسجَّل عليه أي قيود)', statement: 'كشف الحساب', search: 'بحث بالرقم أو الاسم…', expandAll: 'فتح الكل', collapseAll: 'طي الكل',
     },
     journal: {
+      print: 'طباعة', printTitle: 'قيد يومية', accountant: 'المحاسب', financialManager: 'المدير المالي', number: 'رقم القيد', status: 'الحالة', autoFrom: 'قيد تلقائي',
       title: 'القيود المحاسبية', subtitle: 'القيد يُرحَّل تلقائياً عند حفظه واعتماده — لا يوجد زر ترحيل منفصل', new: 'قيد جديد', edit: 'تعديل القيد', view: 'القيد {{n}}',
       addLine: 'إضافة سطر', removeLine: 'حذف السطر', balanced: 'القيد متوازن', unbalanced: 'غير متوازن — الفرق {{d}}', save: 'حفظ واعتماد', saveDraft: 'حفظ (بانتظار الاعتماد)',
       approve: 'اعتماد وترحيل', delete: 'حذف القيد', deleteConfirm: 'حذف القيد {{n}}؟ يتوقف أثره في كل التقارير، ويبقى محفوظاً مع سجل تعديلاته.',
