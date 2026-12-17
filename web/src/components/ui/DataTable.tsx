@@ -44,8 +44,8 @@ export function DataTable<T>({
   if (error) return <ErrorState error={error} onRetry={onRetry} />;
   const align = (a?: string) => (a === 'end' ? 'text-end' : a === 'center' ? 'text-center' : 'text-start');
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] border-separate border-spacing-0 text-sm">
+    <div className="overflow-x-auto print:overflow-visible">
+      <table className="w-full min-w-[640px] print:min-w-0 border-separate border-spacing-0 text-sm">
         <thead>
           <tr>
             {columns.map((c) => {

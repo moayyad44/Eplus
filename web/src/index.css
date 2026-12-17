@@ -30,6 +30,8 @@
   .no-print { display: none !important; }
   table { page-break-inside: auto; }
   tr { page-break-inside: avoid; }
+  thead { display: table-header-group; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 .print-thermal { width: 80mm; }
 @media print { .print-thermal { width: 72mm; } }

@@ -67,7 +67,7 @@ export default function Journal() {
             { key: 'st', header: t('acc.f.status'), cell: (r) => <span className="flex flex-wrap gap-1"><Badge tone={STATUS_TONE[r.status]} dot={false}>{t(`acc.status.${r.status}`)}</Badge>{r.sourceType && <Badge tone="info" dot={false}>{t('acc.source.auto')}</Badge>}</span> },
             { key: 'u', header: t('acc.f.createdBy'), hideOnMobile: true, cell: (r) => <span className="text-xs">{r.createdBy}{r.updatedBy && <span className="block text-ink-muted">{t('acc.f.updatedBy')}: {r.updatedBy}</span>}<span className="block text-ink-muted">{fmtDateTime(r.createdAt)}</span></span> },
           ]}
-          footer={total != null ? <tr><td colSpan={4} className="p-2 text-end font-bold">{t('acc.f.total')}</td><td className="p-2 text-end font-bold tabular-nums" dir="ltr">{amt0(total)}</td><td colSpan={2} /></tr> : undefined}
+          footer={total != null ? <tr><td colSpan={4} className="p-2 text-end font-bold">{t('acc.f.total')}</td><td className="p-2 text-end font-bold tabular-nums"><span dir="ltr">{amt0(total)}</span></td><td colSpan={2} /></tr> : undefined}
         />
         {list.data && <Pagination {...list.data} onPage={list.setPage} />}
       </Card>

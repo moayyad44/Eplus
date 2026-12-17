@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import clsx from 'clsx';
 
 export function Card({ children, className, padded = true }: { children: ReactNode; className?: string; padded?: boolean }) {
-  return <div className={clsx('rounded-2xl border border-line bg-white shadow-card', padded && 'p-4 sm:p-5', className)}>{children}</div>;
+  return <div className={clsx('rounded-2xl border border-line bg-white shadow-card print:shadow-none', padded && 'p-4 sm:p-5', className)}>{children}</div>;
 }
 
 export function CardHeader({ title, subtitle, actions, icon, className }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; icon?: ReactNode; className?: string }) {

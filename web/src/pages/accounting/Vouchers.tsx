@@ -11,6 +11,7 @@ import { useApiMutation } from '@/lib/hooks';
 import { amt0, monthStart, today } from '@/lib/accounting';
 import { Badge, Button, Card, CardHeader, DataTable, ErrorState, Field, IconButton, Input, PageHeader, PageLoader, Pagination, SearchInput, Select, Textarea, useConfirm } from '@/components/ui';
 import { AccountSelect, Money, ReportActions, TreasurySelect, exportXlsx, fetchAll } from './shared';
+import { PrintLetterhead } from '@/components/shared/PrintLetterhead';
 
 const METHODS = ['CASH', 'TRANSFER', 'CLIQ', 'CHEQUE', 'VISA', 'OTHER'] as const;
 interface V { id: string; number: string; kind: 'RECEIPT' | 'PAYMENT'; date: string; method: string; treasuryId: string | null; amount: string; counterAccountId: string; partyName: string; purpose: string; reference: string | null; notes: string | null; status: string; createdBy: string | null; version: number }
@@ -32,7 +33,8 @@ export default function Vouchers() {
         <Button variant="success" icon={<FilePlus className="h-4 w-4" />} onClick={() => nav('/accounting/vouchers/new?kind=RECEIPT')}>{t('ao.v.newReceipt')}</Button>
         <Button variant="danger" icon={<FileMinus className="h-4 w-4" />} onClick={() => nav('/accounting/vouchers/new?kind=PAYMENT')}>{t('ao.v.newPayment')}</Button>
       </>} />} />
-      <Card padded={false}>
+      <PrintLetterhead title={t('ao.v.title')} subtitle={f.kind ? t(`ao.v.kinds.${f.kind}`) : undefined} from={f.from || undefined} to={f.to || undefined} />
+      <Card padded={false} className="print:border-0">
         <div className="flex flex-wrap items-end gap-2 p-4 print:hidden">
           <SearchInput value={f.q} onChange={(x) => setF({ ...f, q: x, page: 1 })} placeholder={t('ao.v.search')} className="w-56" />
           <Select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value, page: 1 })} className="!h-10 w-32"><option value="">{t('ao.v.allKinds')}</option><option value="RECEIPT">{t('ao.v.kinds.RECEIPT')}</option><option value="PAYMENT">{t('ao.v.kinds.PAYMENT')}</option></Select>

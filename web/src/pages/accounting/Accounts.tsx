@@ -74,7 +74,7 @@ export default function Accounts() {
                     </span>
                   </td>
                   <td className="p-2 text-xs text-ink-muted">{t(`acc.nature.${r.nature}`)}</td>
-                  <td className={clsx('p-2 text-end tabular-nums', r.closing < 0 && 'text-danger-600')} dir="ltr">{amt0(r.closing)}</td>
+                  <td className={clsx('p-2 text-end tabular-nums', r.closing < 0 && 'text-danger-600')}><span dir="ltr">{amt0(r.closing)}</span></td>
                   <td className="p-2">
                     <span className="flex justify-end gap-0.5">
                       <IconButton size="sm" label={t('acc.accounts.statement')} onClick={() => nav(`/accounting/statement?accountId=${r.id}`)}><FileSpreadsheet className="h-4 w-4" /></IconButton>

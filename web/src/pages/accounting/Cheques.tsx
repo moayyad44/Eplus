@@ -11,6 +11,7 @@ import { useApiMutation } from '@/lib/hooks';
 import { amt0, today } from '@/lib/accounting';
 import { Badge, Button, Card, CardHeader, DataTable, Dialog, Field, Input, PageHeader, PageLoader, Pagination, SearchInput, Select, Tabs, Textarea } from '@/components/ui';
 import { Money, ReportActions, TreasurySelect, exportXlsx, fetchAll } from './shared';
+import { PrintLetterhead } from '@/components/shared/PrintLetterhead';
 
 interface Cheque { id: string; ref: string; direction: 'IN' | 'OUT'; number: string; bankName: string; drawer: string; counterparty: string; dueDate: string; issueDate: string | null; amount: string; status: string; reason: string | null; treasuryId: string | null; fees: string; next: string[] }
 const TONE: Record<string, 'warning' | 'primary' | 'success' | 'neutral' | 'danger' | 'violet'> = {
@@ -26,7 +27,8 @@ export default function Cheques() {
   return (
     <div>
       <PageHeader title={t('ao.ch.title')} subtitle={t('ao.ch.subtitle')} />
-      <Tabs className="mb-4" value={tab} onChange={(k) => setSp({ tab: k })} items={[
+      <PrintLetterhead title={t('ao.ch.title')} subtitle={t(`ao.ch.${tab === 'IN' ? 'in' : tab === 'OUT' ? 'out' : tab}`)} />
+      <Tabs className="mb-4 print:hidden" value={tab} onChange={(k) => setSp({ tab: k })} items={[
         { key: 'IN' as Tab, label: t('ao.ch.in') }, { key: 'OUT' as Tab, label: t('ao.ch.out') }, { key: 'deposits' as Tab, label: t('ao.ch.deposits') }, { key: 'counts' as Tab, label: t('ao.ch.counts') },
       ]} />
       {(tab === 'IN' || tab === 'OUT') && <List dir={tab} alert={sp.get('alert') ?? ''} />}

@@ -7,7 +7,7 @@ import { fmtDateTime, fmtDay } from '@/lib/format';
 type Clinic = { name: string; nameEn: string; address: string; phone: string; email: string; taxNumber: string; logoKey: string | null };
 
 /** Clinic header for reports printed straight from their page (hidden on screen). */
-export function PrintLetterhead({ title, from, to, asOf }: { title: string; from?: string; to?: string; asOf?: string }) {
+export function PrintLetterhead({ title, subtitle, from, to, asOf }: { title: string; subtitle?: string; from?: string; to?: string; asOf?: string }) {
   const { t } = useTranslation();
   const { me } = useAuth();
   const s = useQuery({ queryKey: ['settings-public'], queryFn: () => api.get<{ clinic: Clinic }>('/settings/public'), staleTime: 5 * 60_000 });
@@ -31,10 +31,14 @@ export function PrintLetterhead({ title, from, to, asOf }: { title: string; from
         </div>
       </header>
       <h1 className="mt-3 text-center text-lg font-bold">{title}</h1>
+      {subtitle && <p className="text-center text-sm font-semibold">{subtitle}</p>}
       <p className="text-center text-xs text-gray-700">
-        {from && to && <>{t('common.from')} {fmtDay(from)} {t('common.to')} {fmtDay(to)}</>}
-        {asOf && <>{t('acc.bs.asOf')} {fmtDay(asOf)}</>}
-        {' · '}{t('common.generatedAt')}: {fmtDateTime(new Date())} · {t('common.printedBy')}: {me?.user.fullName}
+        {[
+          from && to ? `${t('common.from')} ${fmtDay(from)} ${t('common.to')} ${fmtDay(to)}` : from ? `${t('common.from')} ${fmtDay(from)}` : to ? `${t('common.to')} ${fmtDay(to)}` : '',
+          asOf ? `${t('acc.bs.asOf')} ${fmtDay(asOf)}` : '',
+          `${t('common.generatedAt')}: ${fmtDateTime(new Date())}`,
+          `${t('common.printedBy')}: ${me?.user.fullName ?? ''}`,
+        ].filter(Boolean).join(' · ')}
       </p>
     </div>
   );

@@ -11,6 +11,7 @@ import { useApiMutation } from '@/lib/hooks';
 import { amt0, today } from '@/lib/accounting';
 import { Badge, Button, Card, CardHeader, DataTable, Dialog, Field, Input, PageHeader, Pagination, SearchInput, Select, StatCard, Tabs, useConfirm } from '@/components/ui';
 import { Money, ReportActions, TreasurySelect, exportXlsx, fetchAll } from './shared';
+import { PrintLetterhead } from '@/components/shared/PrintLetterhead';
 
 interface Txn { id: string; date: string; amount: string; settled: string; remaining: number; posReference: string | null; terminal: string | null; invoiceNumber: string | null; patientName: string | null; recordedBy: string | null; status: string; notes: string | null; ageDays: number; late: boolean; sourceType: string; lines: { amount: string; settlement: { id: string; number: string; date: string; status: string } }[] }
 interface Summary { notReached: number; notReachedCount: number; late: number; lateCount: number; lateDays: number; reached: number; settledGross: number; fees: number; settlements: number; review: number; cancelledOrRefunded: number }
@@ -27,6 +28,7 @@ export default function Visa() {
   return (
     <div>
       <PageHeader title={t('ao.visa.title')} subtitle={t('ao.visa.subtitle')} />
+      <PrintLetterhead title={t('ao.visa.title')} subtitle={t(`ao.visa.tab${tab[0].toUpperCase()}${tab.slice(1)}`)} />
       {s.data && <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard label={t('ao.visa.notReached')} value={amt0(s.data.notReached)} hint={t('ao.visa.ops', { n: s.data.notReachedCount })} tone="warning" />
         <StatCard label={t('ao.visa.late', { d: s.data.lateDays })} value={amt0(s.data.late)} hint={t('ao.visa.ops', { n: s.data.lateCount })} tone="danger" onClick={() => setSp({ tab: 'open', late: 'true' })} />
@@ -34,7 +36,7 @@ export default function Visa() {
         <StatCard label={t('ao.visa.fees')} value={amt0(s.data.fees)} tone="violet" />
         <StatCard label={t('ao.visa.review')} value={String(s.data.review)} tone="neutral" />
       </div>}
-      <Tabs className="mb-4" value={tab} onChange={(k) => setSp({ tab: k })} items={[
+      <Tabs className="mb-4 print:hidden" value={tab} onChange={(k) => setSp({ tab: k })} items={[
         { key: 'open' as Tab, label: t('ao.visa.tabOpen') }, { key: 'all' as Tab, label: t('ao.visa.tabAll') }, { key: 'settlements' as Tab, label: t('ao.visa.tabSettlements') },
         ...(manage ? [{ key: 'match' as Tab, label: t('ao.visa.tabMatch') }] : []),
       ]} />

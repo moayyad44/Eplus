@@ -235,10 +235,10 @@ function View({ entry: e }: { entry: Entry }) {
               <tr key={l.id} className="border-b border-line/70">
                 <td className="p-2"><button type="button" className="hover:text-primary-700" onClick={() => nav(`/accounting/statement?accountId=${l.accountId}`)}><span className="font-mono text-xs" dir="ltr">{l.account.code}</span> {l.account.name}</button></td>
                 <td className="p-2 text-xs">{l.description}{l.partyName && <span className="block text-ink-muted">{l.partyName}</span>}</td>
-                <td className="p-2 text-end tabular-nums" dir="ltr">{amt(l.debit)}</td><td className="p-2 text-end tabular-nums" dir="ltr">{amt(l.credit)}</td>
+                <td className="p-2 text-end tabular-nums"><span dir="ltr">{amt(l.debit)}</span></td><td className="p-2 text-end tabular-nums"><span dir="ltr">{amt(l.credit)}</span></td>
               </tr>
             ))}</tbody>
-            <tfoot><tr className="font-bold"><td colSpan={2} className="p-2 text-end">{t('acc.f.total')}</td><td className="p-2 text-end tabular-nums" dir="ltr">{amt0(sumD)}</td><td className="p-2 text-end tabular-nums" dir="ltr">{amt0(sumC)}</td></tr></tfoot>
+            <tfoot><tr className="font-bold"><td colSpan={2} className="p-2 text-end">{t('acc.f.total')}</td><td className="p-2 text-end tabular-nums"><span dir="ltr">{amt0(sumD)}</span></td><td className="p-2 text-end tabular-nums"><span dir="ltr">{amt0(sumC)}</span></td></tr></tfoot>
           </table>
         </div>
       </Card>

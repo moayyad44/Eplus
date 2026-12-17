@@ -9,6 +9,7 @@ import { exportCsv } from '@/lib/export';
 import { amt, amt0, monthStart, today, useAccounts } from '@/lib/accounting';
 import { Button, Card, EmptyState, ErrorState, Field, Input, PageHeader, PageLoader } from '@/components/ui';
 import { AccountCombo } from './AccountCombo';
+import { PrintLetterhead } from '@/components/shared/PrintLetterhead';
 
 interface St {
   account: { id: string; code: string; name: string; nature: string; isGroup: boolean }; from: string; to: string; opening: number; debit: number; credit: number; closing: number;
@@ -48,29 +49,30 @@ export default function Statement() {
           <Field label={t('common.to')}><Input type="date" value={to} onChange={(e) => set('to', e.target.value)} /></Field>
         </div>
       </Card>
+      {s && <PrintLetterhead title={t('acc.statement.title')} subtitle={`${s.account.code} — ${s.account.name}`} from={s.from} to={s.to} />}
       {!accountId ? <EmptyState title={t('acc.statement.pick')} /> : q.isLoading ? <PageLoader /> : q.error || !s ? <ErrorState error={q.error} /> : (
-        <Card>
-          <h2 className="mb-3 text-lg font-bold"><span dir="ltr">{s.account.code}</span> — {s.account.name} <span className="text-sm font-normal text-ink-muted">({s.from} → {s.to})</span></h2>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
-              <thead><tr className="border-b border-line text-xs text-ink-muted">
+        <Card className="print:border-0 print:p-0">
+          <h2 className="mb-3 text-lg font-bold print:hidden"><span dir="ltr">{s.account.code}</span> — {s.account.name} <span className="text-sm font-normal text-ink-muted">({s.from} → {s.to})</span></h2>
+          <div className="overflow-x-auto print:overflow-visible">
+            <table className="w-full min-w-[760px] text-sm print:min-w-0 print:text-xs [&_td]:print:px-1.5 [&_td]:print:py-1 [&_th]:print:px-1.5">
+              <thead><tr className="border-b-2 border-line text-xs text-ink-muted print:text-black">
                 <th className="p-2 text-start">{t('acc.f.date')}</th><th className="p-2 text-start">{t('acc.f.number')}</th><th className="p-2 text-start">{t('acc.f.statement')}</th>
                 {s.account.isGroup && <th className="p-2 text-start">{t('acc.f.account')}</th>}
                 <th className="p-2 text-end">{t('acc.f.debit')}</th><th className="p-2 text-end">{t('acc.f.credit')}</th><th className="p-2 text-end">{t('acc.f.balance')}</th>
               </tr></thead>
               <tbody>
-                <tr className="border-b border-line bg-surface-subtle font-semibold"><td colSpan={s.account.isGroup ? 6 : 5} className="p-2">{t('acc.f.opening')}</td><td className="p-2 text-end tabular-nums" dir="ltr">{amt0(s.opening)}</td></tr>
+                <tr className="border-b border-line bg-surface-subtle font-semibold"><td colSpan={s.account.isGroup ? 6 : 5} className="p-2">{t('acc.f.opening')}</td><td className="p-2 text-end tabular-nums"><span dir="ltr">{amt0(s.opening)}</span></td></tr>
                 {s.rows.map((r) => (
                   <tr key={r.id} className="cursor-pointer border-b border-line/70 hover:bg-primary-50/40" onClick={() => nav(`/accounting/journal/${r.entryId}`)} title={t('acc.statement.openEntry')}>
                     <td className="p-2 tabular-nums">{fmtDay(r.date)}</td><td className="p-2 font-mono text-xs" dir="ltr">{r.number}</td>
                     <td className="p-2">{r.description}{(r.note || r.reference || r.party) && <span className="block text-xs text-ink-muted">{[r.note, r.reference, r.party].filter(Boolean).join(' · ')}</span>}</td>
                     {s.account.isGroup && <td className="p-2 text-xs">{r.account}</td>}
-                    <td className="p-2 text-end tabular-nums" dir="ltr">{amt(r.debit)}</td><td className="p-2 text-end tabular-nums" dir="ltr">{amt(r.credit)}</td>
-                    <td className="p-2 text-end font-semibold tabular-nums" dir="ltr">{amt0(r.balance)}</td>
+                    <td className="p-2 text-end tabular-nums"><span dir="ltr">{amt(r.debit)}</span></td><td className="p-2 text-end tabular-nums"><span dir="ltr">{amt(r.credit)}</span></td>
+                    <td className="p-2 text-end font-semibold tabular-nums"><span dir="ltr">{amt0(r.balance)}</span></td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot><tr className="font-bold"><td colSpan={s.account.isGroup ? 4 : 3} className="p-2">{t('acc.f.closing')}</td><td className="p-2 text-end tabular-nums" dir="ltr">{amt0(s.debit)}</td><td className="p-2 text-end tabular-nums" dir="ltr">{amt0(s.credit)}</td><td className="p-2 text-end tabular-nums text-primary-700" dir="ltr">{amt0(s.closing)}</td></tr></tfoot>
+              <tfoot><tr className="border-t-2 border-line font-bold"><td colSpan={s.account.isGroup ? 4 : 3} className="p-2">{t('acc.f.closing')}</td><td className="p-2 text-end tabular-nums"><span dir="ltr">{amt0(s.debit)}</span></td><td className="p-2 text-end tabular-nums"><span dir="ltr">{amt0(s.credit)}</span></td><td className="p-2 text-end tabular-nums text-primary-700"><span dir="ltr">{amt0(s.closing)}</span></td></tr></tfoot>
             </table>
           </div>
         </Card>

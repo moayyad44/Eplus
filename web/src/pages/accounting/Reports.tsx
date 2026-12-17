@@ -76,10 +76,10 @@ function Section({ title, rows, total, from, to }: { title: string; rows: Row[];
         {rows.filter((r) => r.amount || r.isGroup).filter((r) => r.level > 0 || !r.isGroup).map((r) => (
           <tr key={r.id} className={clsx('cursor-pointer hover:bg-primary-50/40', r.isGroup && 'font-semibold')} onClick={() => nav(`/accounting/statement?accountId=${r.id}${from ? `&from=${from}` : ''}&to=${to}`)}>
             <td className="py-1" style={{ paddingInlineStart: `${Math.max(r.level - 1, 0) * 18}px` }}><span className="font-mono text-xs text-ink-muted" dir="ltr">{r.code}</span> {r.name}</td>
-            <td className="py-1 text-end tabular-nums" dir="ltr">{amt0(r.amount)}</td>
+            <td className="py-1 text-end tabular-nums"><span dir="ltr">{amt0(r.amount)}</span></td>
           </tr>
         ))}
-        <tr className="border-t border-line font-bold"><td className="py-1.5">{t('acc.f.total')} {title}</td><td className="py-1.5 text-end tabular-nums" dir="ltr">{amt0(total)}</td></tr>
+        <tr className="border-t border-line font-bold"><td className="py-1.5">{t('acc.f.total')} {title}</td><td className="py-1.5 text-end tabular-nums"><span dir="ltr">{amt0(total)}</span></td></tr>
       </tbody></table>
     </div>
   );

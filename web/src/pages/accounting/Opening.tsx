@@ -88,7 +88,7 @@ export default function Opening() {
                   <tr key={r.row} className={clsx('border-b border-line/70', r.errors.length && 'bg-danger-50/60', excluded.has(r.row) && 'opacity-40')}>
                     <td className="p-2 text-center text-xs">{r.row}</td>
                     <td className="p-2"><span className="font-mono text-xs" dir="ltr">{r.code}</span> {r.accountName ?? r.name}{r.party && <span className="block text-xs text-ink-muted">{r.party}</span>}</td>
-                    <td className="p-2 text-end tabular-nums" dir="ltr">{amt(r.debit)}</td><td className="p-2 text-end tabular-nums" dir="ltr">{amt(r.credit)}</td>
+                    <td className="p-2 text-end tabular-nums"><span dir="ltr">{amt(r.debit)}</span></td><td className="p-2 text-end tabular-nums"><span dir="ltr">{amt(r.credit)}</span></td>
                     <td className="p-2 text-xs">{r.errors.map((e) => <span key={e} className="block text-danger-700">✕ {e}</span>)}{r.warnings.map((w) => <span key={w} className="block text-warning-700">⚠ {w}</span>)}</td>
                     <td className="p-2 text-center">{!r.errors.length && <input type="checkbox" checked={excluded.has(r.row)} onChange={(e) => { const s = new Set(excluded); e.target.checked ? s.add(r.row) : s.delete(r.row); setExcluded(s); }} />}</td>
                   </tr>

@@ -9,6 +9,7 @@ import { useApiMutation } from '@/lib/hooks';
 import { amt0, today } from '@/lib/accounting';
 import { Badge, Button, Card, DataTable, Dialog, Field, Input, PageHeader, Select, Textarea } from '@/components/ui';
 import { AccountSelect, Money, ReportActions, exportXlsx } from './shared';
+import { PrintLetterhead } from '@/components/shared/PrintLetterhead';
 
 interface Asset { id: string; code: string; name: string; category: string; purchaseDate: string; cost: string; salvage: string; usefulLifeMonths: number; method: string; rate: string | null; status: string; accumulated: number; bookValue: number; location: string | null; disposedAt: string | null; proceeds: string | null }
 
@@ -30,6 +31,7 @@ export default function Assets() {
         <Button variant="outline" icon={<Calculator className="h-4 w-4" />} onClick={() => setDep(true)}>{t('ao.as.runDep')}</Button>
         <Button icon={<PackagePlus className="h-4 w-4" />} onClick={() => setAdding(true)}>{t('ao.as.new')}</Button>
       </>} />} />
+      <PrintLetterhead title={t('ao.as.title')} />
       <div className="mb-3 flex flex-wrap gap-2">
         <Badge tone="primary" dot={false}>{t('ao.as.cost')}: {amt0(tot('cost'))}</Badge>
         <Badge tone="warning" dot={false}>{t('ao.as.accumulated')}: {amt0(tot('accumulated'))}</Badge>
