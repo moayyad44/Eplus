@@ -50,10 +50,11 @@ export function kick() {
 
 // ───────────── Account mapping ─────────────
 
-/** Roles the automatic entries use; each can be pointed at any account from the settings. */
+/** Roles the automatic entries use; each can be pointed at any account from the settings. (EPAY_CLEARING and EXP_OTHER
+ *  only seeded the first mapping of payment methods / expense categories, which now carry their own accounts.) */
 export const ROLES = [
-  'CASH_MAIN', 'VISA_CLEARING', 'EPAY_CLEARING', 'AR_PATIENTS', 'AR_INSURANCE', 'PATIENT_CREDITS', 'DISCOUNTS_GIVEN', 'SALES_TAX',
-  'AP_SUPPLIERS', 'INVENTORY', 'COGS', 'EXP_MEDICAL_SUPPLIES', 'EXP_PURCHASES', 'COUNT_DIFFERENCES', 'BAD_DEBTS', 'EXP_OTHER', 'OPENING_BALANCES',
+  'CASH_MAIN', 'VISA_CLEARING', 'AR_PATIENTS', 'AR_INSURANCE', 'PATIENT_CREDITS', 'DISCOUNTS_GIVEN', 'SALES_TAX',
+  'AP_SUPPLIERS', 'INVENTORY', 'COGS', 'EXP_MEDICAL_SUPPLIES', 'EXP_PURCHASES', 'COUNT_DIFFERENCES', 'BAD_DEBTS', 'OPENING_BALANCES',
   'CHEQUES_ON_HAND', 'CHEQUES_UNDER_COLLECTION', 'CHEQUES_ISSUED', 'AR_OTHER', 'BANK_CHARGES', 'VISA_FEES', 'SALARIES', 'SALARIES_PAYABLE', 'EMPLOYEE_ADVANCES',
   'DEPRECIATION', 'ACCUM_DEPRECIATION', 'GAIN_ON_DISPOSAL', 'LOSS_ON_DISPOSAL', 'RETAINED_EARNINGS', 'EXP_LAB_COST', 'AP_LAB',
 ] as const;
