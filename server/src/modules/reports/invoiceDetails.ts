@@ -82,7 +82,7 @@ async function build(q: z.infer<typeof query>) {
       .map((id) => user(id)).filter((u) => u?.staffType === 'NURSE').map((u) => u!.fullName))];
     const line = (it: (typeof i.items)[number]) => `${it.description}${num(it.quantity) !== 1 ? ` ×${num(it.quantity)}` : ''}`;
     const isMaterial = (it: (typeof i.items)[number]) => it.category === 'MEDICATION' || !!it.service.inventoryItemId;
-    const procedures = i.items.filter((it) => ['PROCEDURE', 'NURSING'].includes(it.category) && !isMaterial(it));
+    const procedures = i.items.filter((it) => ['PROCEDURE', 'NURSING', 'RADIOLOGY', 'PHYSIOTHERAPY'].includes(it.category) && !isMaterial(it));
     const services = i.items.filter((it) => ['EXAMINATION', 'CONSULTATION', 'OTHER'].includes(it.category) && !isMaterial(it));
     const labItems = i.items.filter((it) => it.category === 'LAB');
     const materials = i.items.filter(isMaterial);

@@ -11,7 +11,7 @@ export default {
     LabOrderStatus: { REQUESTED: 'مطلوب', SAMPLE_COLLECTED: 'تم سحب العينة', PROCESSING: 'قيد التحليل', COMPLETED: 'مكتمل', CANCELLED: 'ملغى' },
     AppointmentStatus: { SCHEDULED: 'مجدول', CONFIRMED: 'مؤكد', ARRIVED: 'حضر', COMPLETED: 'مكتمل', CANCELLED: 'ملغى', NO_SHOW: 'لم يحضر' },
     StaffType: { ADMIN: 'إداري', DOCTOR: 'طبيب', NURSE: 'ممرض', RECEPTIONIST: 'استقبال', LAB_TECHNICIAN: 'فني مختبر', ACCOUNTANT: 'محاسب', OTHER: 'أخرى' },
-    ServiceCategory: { EXAMINATION: 'كشف طبي', CONSULTATION: 'استشارة', PROCEDURE: 'إجراء طبي', LAB: 'تحليل مخبري', NURSING: 'خدمة تمريضية', MEDICATION: 'أدوية', OTHER: 'خدمات أخرى' },
+    ServiceCategory: { EXAMINATION: 'كشف طبي', CONSULTATION: 'استشارة', PROCEDURE: 'إجراء طبي', LAB: 'تحليل مخبري', NURSING: 'خدمة تمريضية', MEDICATION: 'أدوية', OTHER: 'خدمات أخرى', RADIOLOGY: 'أشعة', PHYSIOTHERAPY: 'العلاج الطبيعي' },
     AllergySeverity: { MILD: 'خفيفة', MODERATE: 'متوسطة', SEVERE: 'شديدة' },
     HistoryType: { CHRONIC: 'مرض مزمن', PAST_ILLNESS: 'مرض سابق', SURGERY: 'عملية جراحية', FAMILY: 'تاريخ عائلي', OTHER: 'أخرى' },
     DiagnosisType: { PRIMARY: 'رئيسي', SECONDARY: 'ثانوي', DIFFERENTIAL: 'تفريقي' },

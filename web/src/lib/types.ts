@@ -5,7 +5,7 @@ export type InvoiceStatus = 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'OV
 export type LabOrderStatus = 'REQUESTED' | 'SAMPLE_COLLECTED' | 'PROCESSING' | 'COMPLETED' | 'CANCELLED';
 export type AppointmentStatus = 'SCHEDULED' | 'CONFIRMED' | 'ARRIVED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
 export type Gender = 'MALE' | 'FEMALE';
-export type ServiceCategory = 'EXAMINATION' | 'CONSULTATION' | 'PROCEDURE' | 'LAB' | 'NURSING' | 'MEDICATION' | 'OTHER';
+export type ServiceCategory = 'EXAMINATION' | 'CONSULTATION' | 'PROCEDURE' | 'LAB' | 'NURSING' | 'RADIOLOGY' | 'PHYSIOTHERAPY' | 'MEDICATION' | 'OTHER';
 
 export interface Me {
   user: {

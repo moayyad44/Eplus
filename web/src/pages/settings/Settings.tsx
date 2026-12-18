@@ -161,7 +161,7 @@ function PaymentMethods() {
   ]} />;
 }
 
-const CATS = ['EXAMINATION', 'CONSULTATION', 'PROCEDURE', 'LAB', 'NURSING', 'MEDICATION', 'OTHER'];
+const CATS = ['EXAMINATION', 'CONSULTATION', 'PROCEDURE', 'LAB', 'RADIOLOGY', 'PHYSIOTHERAPY', 'NURSING', 'MEDICATION', 'OTHER'];
 
 function Services() {
   const { t } = useTranslation();

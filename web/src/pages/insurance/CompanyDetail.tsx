@@ -13,7 +13,7 @@ import { Badge, Button, Card, CardHeader, Checkbox, DataTable, DateRangePicker, 
 import { useServices } from '@/components/insurance/widgets';
 import { CompanyDialog } from './Companies';
 
-const CATEGORIES: ServiceCategory[] = ['EXAMINATION', 'CONSULTATION', 'PROCEDURE', 'LAB', 'NURSING', 'MEDICATION', 'OTHER'];
+const CATEGORIES: ServiceCategory[] = ['EXAMINATION', 'CONSULTATION', 'PROCEDURE', 'LAB', 'RADIOLOGY', 'PHYSIOTHERAPY', 'NURSING', 'MEDICATION', 'OTHER'];
 
 export default function CompanyDetail() {
   const { id } = useParams<{ id: string }>();

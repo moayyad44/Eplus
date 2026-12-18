@@ -49,7 +49,7 @@ export default {
     LabOrderStatus: { REQUESTED: 'Requested', SAMPLE_COLLECTED: 'Sample collected', PROCESSING: 'Processing', COMPLETED: 'Completed', CANCELLED: 'Cancelled' },
     AppointmentStatus: { SCHEDULED: 'Scheduled', CONFIRMED: 'Confirmed', ARRIVED: 'Arrived', COMPLETED: 'Completed', CANCELLED: 'Cancelled', NO_SHOW: 'No show' },
     StaffType: { ADMIN: 'Admin', DOCTOR: 'Doctor', NURSE: 'Nurse', RECEPTIONIST: 'Receptionist', LAB_TECHNICIAN: 'Lab technician', ACCOUNTANT: 'Accountant', OTHER: 'Other' },
-    ServiceCategory: { EXAMINATION: 'Examination', CONSULTATION: 'Consultation', PROCEDURE: 'Procedure', LAB: 'Lab test', NURSING: 'Nursing', MEDICATION: 'Medication', OTHER: 'Other' },
+    ServiceCategory: { EXAMINATION: 'Examination', CONSULTATION: 'Consultation', PROCEDURE: 'Procedure', LAB: 'Lab test', NURSING: 'Nursing', MEDICATION: 'Medication', OTHER: 'Other', RADIOLOGY: 'Radiology', PHYSIOTHERAPY: 'Physiotherapy' },
     PaymentType: { PAYMENT: 'Payment', REFUND: 'Refund' },
     AttendanceStatus: { PRESENT: 'Present', LATE: 'Late', EARLY_LEAVE: 'Early leave', LATE_AND_EARLY: 'Late & early', ABSENT: 'Absent', LEAVE: 'Leave' },
   },

@@ -61,7 +61,10 @@ export const ROLES = [
 /** Roles without an account of their own in the starting chart use this one until mapped. */
 const ROLE_FALLBACK: Record<string, string> = { GAIN_ON_DISPOSAL: 'REV_OTHER', LOSS_ON_DISPOSAL: 'EXP_OTHER' };
 export const REVENUE_DEFAULT: Record<ServiceCategory, string> = {
-  EXAMINATION: 'REV_CONSULTATION', CONSULTATION: 'REV_CONSULTATION', PROCEDURE: 'REV_SERVICES', LAB: 'REV_LAB', NURSING: 'REV_SERVICES', MEDICATION: 'REV_MEDICATION', OTHER: 'REV_OTHER',
+  EXAMINATION: 'REV_CONSULTATION', CONSULTATION: 'REV_CONSULTATION', PROCEDURE: 'REV_SERVICES', LAB: 'REV_LAB',
+  // Radiology and physiotherapy have no account in the starting chart: «إيرادات أخرى» until one is chosen in the settings.
+  RADIOLOGY: 'REV_OTHER', PHYSIOTHERAPY: 'REV_OTHER',
+  NURSING: 'REV_SERVICES', MEDICATION: 'REV_MEDICATION', OTHER: 'REV_OTHER',
 };
 const METHOD_DEFAULT: Record<string, string> = { CASH: 'CASH_MAIN', VISA: 'VISA_CLEARING' };
 

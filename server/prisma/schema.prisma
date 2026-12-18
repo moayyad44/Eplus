@@ -338,6 +338,8 @@ enum ServiceCategory {
   NURSING
   MEDICATION
   OTHER
+  RADIOLOGY
+  PHYSIOTHERAPY
 }
 
 /// Billable catalog item ("مادة"). Invoices are built only from catalog items.

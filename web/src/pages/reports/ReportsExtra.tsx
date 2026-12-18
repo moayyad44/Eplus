@@ -51,7 +51,7 @@ export function ServicesReport({ range }: { range: Range }) {
         { header: t('rx.net'), value: (x) => x.net }, { header: t('rx.insuranceShare'), value: (x) => x.insurance }, { header: t('rx.patientShare'), value: (x) => x.patient }, { header: t('rx.avgPrice'), value: (x) => x.avgPrice },
       ], d.rows))}>
         <DoctorFilter value={doctorId} onChange={setDoctorId} />
-        <Select value={category} onChange={(e) => setCategory(e.target.value)} className="!h-9 w-44"><option value="">{t('rx.category')}: {t('common.all')}</option>{['EXAMINATION', 'CONSULTATION', 'PROCEDURE', 'LAB', 'NURSING', 'MEDICATION', 'OTHER'].map((c) => <option key={c} value={c}>{t(`enum.ServiceCategory.${c}`, { defaultValue: c })}</option>)}</Select>
+        <Select value={category} onChange={(e) => setCategory(e.target.value)} className="!h-9 w-44"><option value="">{t('rx.category')}: {t('common.all')}</option>{['EXAMINATION', 'CONSULTATION', 'PROCEDURE', 'LAB', 'RADIOLOGY', 'PHYSIOTHERAPY', 'NURSING', 'MEDICATION', 'OTHER'].map((c) => <option key={c} value={c}>{t(`enum.ServiceCategory.${c}`, { defaultValue: c })}</option>)}</Select>
       </Bar>
       <Wrap q={q}>{() => <>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
