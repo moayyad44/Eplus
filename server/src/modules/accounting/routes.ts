@@ -95,8 +95,9 @@ accountingRouter.get('/link/config', requirePerm('accounting.settings'), ah(asyn
   const safe = (f: () => string) => { try { return f(); } catch { return null; } };
   res.json({
     roles: ROLES.map((k) => ({ key: k, accountId: safe(() => m.role(k)), custom: !!m.cfg.accountMap[k] })),
-    methods: methods.map((x) => ({ id: x.id, code: x.code, name: x.name, isActive: x.isActive, accountId: safe(() => m.method(x.id)), custom: !!m.cfg.methodAccounts[x.id] })),
-    expenses: cats.map((x) => ({ id: x.id, name: x.name, isActive: x.isActive, accountId: safe(() => m.expense(x.id)), custom: !!m.cfg.expenseAccounts[x.id] })),
+    // A method or category that was deleted (stopped) is hidden once it has an account; without one it stays so its old operations can still be mapped.
+    methods: methods.map((x) => ({ id: x.id, code: x.code, name: x.name, isActive: x.isActive, accountId: safe(() => m.method(x.id)), custom: !!m.cfg.methodAccounts[x.id] })).filter((x) => x.isActive || !x.accountId),
+    expenses: cats.map((x) => ({ id: x.id, name: x.name, isActive: x.isActive, accountId: safe(() => m.expense(x.id)), custom: !!m.cfg.expenseAccounts[x.id] })).filter((x) => x.isActive || !x.accountId),
     revenues: (Object.keys(REVENUE_DEFAULT) as (keyof typeof REVENUE_DEFAULT)[]).map((c) => ({ key: c, accountId: safe(() => m.revenue(c)), custom: !!m.cfg.revenueAccounts[c] })),
     insurers: companies.map((x) => ({ id: x.id, name: x.nameAr, isActive: x.isActive, accountId: safe(() => m.insurer(x.id)), custom: !!m.cfg.insuranceAccounts[x.id] })),
   });
