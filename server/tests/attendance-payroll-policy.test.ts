@@ -123,6 +123,17 @@ describe('attendance', () => {
     expect(list.body.items.every((r: { userId: string }) => r.userId === list.body.items[0].userId)).toBe(true);
   });
 
+  it('a check-in forgotten open since yesterday is left for the manager; the next press is a new arrival, not a 20-hour checkout', async () => {
+    const me = await prisma.user.findUniqueOrThrow({ where: { username: 'pol.clerk' } });
+    const yesterday = new Date(Date.now() - 20 * 3_600_000);
+    const d = new Date(Date.UTC(yesterday.getFullYear(), yesterday.getMonth(), yesterday.getDate()));
+    await prisma.attendance.deleteMany({ where: { userId: me.id, date: d } });
+    const stale = await prisma.attendance.create({ data: { userId: me.id, date: d, slot: 'day', checkIn: yesterday, status: 'PRESENT' } });
+    expect((await clerk.post('/api/staff/attendance/check-out')).status).toBe(400);
+    expect((await prisma.attendance.findUniqueOrThrow({ where: { id: stale.id } })).checkOut).toBeNull();
+    await prisma.attendance.delete({ where: { id: stale.id } });
+  });
+
   it('manual overtime: with a reason, never over a shift or a period already counted', async () => {
     expect((await admin.post('/api/staff/overtime', { userId: M, date: day(7), start: '16:30', end: '17:30', reason: 'تغطية طارئة' })).status).toBe(400); // already counted from the leave time
     expect((await admin.post('/api/staff/overtime', { userId: M, date: day(4), start: '09:00', end: '10:00', reason: 'داخل الشفت' })).status).toBe(400); // inside a shift
@@ -266,7 +277,7 @@ describe('two shifts in one day: one record per shift', () => {
     [T, N] = (await Promise.all([prisma.user.create({ data: { username: 'two.backtoback', fullName: 'طبيب شفتين متصلين', passwordHash: hash, roleId: role.id } }), prisma.user.create({ data: { username: 'two.split', fullName: 'طبيب شفتين منفصلين', passwordHash: hash, roleId: role.id } })])).map((u) => u.id);
     const ev = await prisma.shift.create({ data: { name: 'مسائي اختبار', type: 'EVENING', startTime: '16:00', endTime: '00:00' } });
     morning = {}; evening = {}; late = {};
-    for (const d of [20, 22, 23]) {
+    for (const d of [20, 22, 23, 25, 26]) {
       morning[d] = (await prisma.shiftAssignment.create({ data: { userId: T, shiftId, date: D(d), startTime: '08:00', endTime: '16:00' } })).id;
       evening[d] = (await prisma.shiftAssignment.create({ data: { userId: T, shiftId: ev.id, date: D(d), startTime: '16:00', endTime: '00:00' } })).id;
     }
@@ -294,6 +305,17 @@ describe('two shifts in one day: one record per shift', () => {
     expect(after.map((x) => [x.workedMinutes, x.overtimeMinutes])).toEqual([[480, 0], [510, 30]]);
     const list = (await admin.get(`/api/staff/attendance?from=${dm(20)}&to=${dm(20)}&userId=${T}`)).body;
     expect(list.items.map((x: { virtual?: boolean }) => !!x.virtual)).toEqual([false, false]);
+  });
+
+  it('staying a little late or a forgotten checkout never marks the next shift as attended', async () => {
+    // 30 minutes past the end: overtime on the morning, the evening stays untouched
+    expect((await admin.post('/api/staff/attendance', { userId: T, date: dm(25), assignmentId: morning[25], checkIn: atm(25, '08:00'), checkOut: atm(25, '16:30') })).status).toBe(200);
+    expect((await recs(T, 25)).map((x) => [x.shiftAssignmentId, x.workedMinutes])).toEqual([[morning[25], 510]]);
+    // checked out the next day at noon (forgot to check out): no record made up for the evening
+    expect((await admin.post('/api/staff/attendance', { userId: T, date: dm(26), assignmentId: morning[26], checkIn: atm(26, '08:00'), checkOut: atm(27, '12:00') })).status).toBe(200);
+    expect((await recs(T, 26)).map((x) => x.shiftAssignmentId)).toEqual([morning[26]]);
+    await prisma.attendance.deleteMany({ where: { userId: T, date: { in: [D(25), D(26)] } } });
+    await prisma.shiftAssignment.deleteMany({ where: { userId: T, date: { in: [D(25), D(26)] } } });
   });
 
   it('separate shifts: arrival and leave per shift, lateness against its own shift; a shift with nothing is listed alone', async () => {

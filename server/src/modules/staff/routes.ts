@@ -258,7 +258,11 @@ async function upsertAttendance(
     const w = shiftWindow(assignment);
     if (checkOut > w.end) {
       const others = await tx.shiftAssignment.findMany({ where: { userId, id: { not: assignment.id }, date: { gte: addDays(date, -1), lte: addDays(date, 1) } } });
-      const next = others.map((o) => ({ o, s: shiftWindow(o).start })).filter((x) => x.s > w.start && x.s <= w.end && x.s < checkOut!).sort((x, y) => x.s.getTime() - y.s.getTime())[0]?.o;
+      // Only real work into the next shift counts: staying a little past the end is overtime on this shift, and a
+      // checkout long after the next shift ended is a forgotten checkout — neither may mark the next shift as attended.
+      const next = others.map((o) => ({ o, ...shiftWindow(o) }))
+        .filter((x) => x.start > w.start && x.start <= w.end && checkOut!.getTime() >= x.start.getTime() + TAIL_MIN_MS && checkOut!.getTime() <= x.end.getTime() + TAIL_MAX_AFTER_MS)
+        .sort((x, y) => x.start.getTime() - y.start.getTime())[0]?.o;
       if (next) {
         const own = await tx.attendance.findUnique({ where: { userId_date_slot: { userId, date: next.date, slot: next.id } } });
         if (!own?.checkIn || own.checkIn.getTime() === w.end.getTime()) { tail = { next, at: w.end, out: checkOut }; checkOut = w.end; }
@@ -290,11 +294,26 @@ async function upsertAttendance(
   return row;
 }
 
-/** The record still open (an overnight shift, or a shift that starts after midnight). */
+/**
+ * The record still open (an overnight shift, or a shift that starts after midnight). A check-in left open after its
+ * shift ended long ago is a forgotten checkout: it stays for a manager to fix (لم يسجل المغادرة) and is not closed by the
+ * employee's next button press, which would record a day-long shift and spill it into the following shifts.
+ */
 async function myOpenRecord(db: Tx | typeof prisma, userId: string, now: Date) {
   const today = dateOnly(now);
-  return db.attendance.findFirst({ where: { userId, checkIn: { not: null }, checkOut: null, date: { gte: addDays(today, -1), lte: addDays(today, 1) } }, orderBy: [{ date: 'desc' }, { checkIn: 'desc' }] });
+  const list = await db.attendance.findMany({
+    where: { userId, checkIn: { not: null }, checkOut: null, date: { gte: addDays(today, -1), lte: addDays(today, 1) } },
+    include: { shiftAssignment: { select: { date: true, startTime: true, endTime: true } } },
+    orderBy: [{ date: 'desc' }, { checkIn: 'desc' }],
+  });
+  return list.find((r) => r.shiftAssignment
+    ? now.getTime() <= shiftWindow(r.shiftAssignment).end.getTime() + OPEN_AFTER_END_MS
+    : now.getTime() - r.checkIn!.getTime() <= OPEN_NO_SHIFT_MS) ?? null;
 }
+const OPEN_AFTER_END_MS = 4 * 3_600_000;
+const OPEN_NO_SHIFT_MS = 16 * 3_600_000;
+const TAIL_MIN_MS = 60 * 60_000;
+const TAIL_MAX_AFTER_MS = 4 * 3_600_000;
 
 staffRouter.get(
   '/attendance/me',

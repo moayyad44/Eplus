@@ -128,7 +128,7 @@ export default function Schedule() {
                                 <button
                                   type="button"
                                   disabled={!can('attendance.manage')}
-                                  onClick={() => setFixing({ userId: u.id, date: ymd(d), assignmentId: a.id, ...(!att && { checkIn: a.startTime, checkOut: a.endTime }), existing: !!att, shift: { start: a.startTime, end: a.endTime } })}
+                                  onClick={() => setFixing({ userId: u.id, date: ymd(d), assignmentId: a.id, existing: !!att, shift: { start: a.startTime, end: a.endTime } })}
                                   title={can('attendance.manage') ? t('staff.fixAttendance') : undefined}
                                   className={clsx('mb-1 block w-full rounded text-center text-[10px] font-semibold enabled:hover:bg-surface-sunken enabled:hover:underline', statusTone(att?.status ?? 'NO_RECORD'))}
                                 >
