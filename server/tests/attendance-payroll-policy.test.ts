@@ -340,3 +340,48 @@ describe('two shifts in one day: one record per shift', () => {
     await prisma.salaryProfile.updateMany({ where: { userId: T }, data: { isActive: false } });
   });
 });
+
+describe('schedule only (no check-in/out): the schedule is the attendance', () => {
+  const JUN = `${Y}-06`;
+  const dj = (d: number) => `${JUN}-${String(d).padStart(2, '0')}`;
+  const DJ = (d: number) => new Date(`${dj(d)}T00:00:00Z`);
+  let R: string, HR: string;
+  const sid: Record<string, Record<number, string>> = {};
+
+  beforeAll(async () => {
+    const role = await prisma.role.findUniqueOrThrow({ where: { key: 'receptionist' } });
+    const hash = await bcrypt.hash('Test@12345', 4);
+    [R, HR] = (await Promise.all([prisma.user.create({ data: { username: 'roster.monthly', fullName: 'ممرض بالجدول', passwordHash: hash, roleId: role.id } }), prisma.user.create({ data: { username: 'roster.hourly', fullName: 'طبيب بالساعة بالجدول', passwordHash: hash, roleId: role.id } })])).map((u) => u.id);
+    for (const [u, days] of [[R, [1, 2, 3, 4, 5]], [HR, [1, 2, 3]]] as const) {
+      sid[u] = {};
+      for (const d of days) sid[u][d] = (await prisma.shiftAssignment.create({ data: { userId: u, shiftId, date: DJ(d), startTime: '08:00', endTime: '16:00' } })).id;
+    }
+    expect((await admin.put(`/api/accounting/payroll/profiles/${R}`, { basic: 600 })).status).toBe(200);
+    expect((await admin.put(`/api/accounting/payroll/profiles/${HR}`, { payType: 'HOURLY', hourlyRate: 4 })).status).toBe(200);
+    await policy({ method: 'ROSTER', late: { deduct: true } });
+  });
+
+  it('every scheduled shift counts as worked; only a manager\'s absence mark is deducted; check-ins and automatic marks are ignored', async () => {
+    // an old automatic mark (nobody recorded it) and a late check-in: neither changes the pay
+    await prisma.attendance.create({ data: { userId: R, date: DJ(2), slot: sid[R][2], shiftAssignmentId: sid[R][2], status: 'ABSENT', notes: 'تسجيل تلقائي' } });
+    await prisma.attendance.create({ data: { userId: R, date: DJ(4), slot: sid[R][4], shiftAssignmentId: sid[R][4], checkIn: new Date(`${dj(4)}T09:30:00`), status: 'LATE', lateMinutes: 90 } });
+    // the manager marks day 3 absent
+    const r = await admin.post('/api/staff/attendance', { userId: R, date: dj(3), assignmentId: sid[R][3], status: 'ABSENT' });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const run = await admin.post('/api/accounting/payroll/runs', { month: JUN });
+    expect(run.status, JSON.stringify(run.body)).toBe(201);
+    const s = slipOf(run.body, R);
+    expect([s.workDays, n(s.absenceDays), n(s.absenceDeduction), n(s.lateDeduction), n(s.reviewDays)]).toEqual([4, 1, 20, 0, 0]);
+    const h = slipOf(run.body, HR);
+    expect([n(h.hours), n(h.basic), h.workDays]).toEqual([24, 96, 3]);
+  });
+
+  it('the check-in button is hidden and shifts with nothing recorded are not listed as missing', async () => {
+    const me = await clerk.get('/api/staff/attendance/me');
+    expect([me.body.roster, me.body.canCheckIn, me.body.canCheckOut]).toEqual([true, false, false]);
+    const list = (await admin.get(`/api/staff/attendance?from=${dj(1)}&to=${dj(5)}&userId=${HR}`)).body;
+    expect(list.items.filter((x: { virtual?: boolean }) => x.virtual)).toEqual([]);
+    await policy({ method: 'CLOCK', late: { deduct: false } });
+    await prisma.salaryProfile.updateMany({ where: { userId: { in: [R, HR] } }, data: { isActive: false } });
+  });
+});

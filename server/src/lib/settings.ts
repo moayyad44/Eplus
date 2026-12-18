@@ -89,8 +89,10 @@ export const settingSchemas = {
   /** Staff, attendance and payroll policies (Settings → الدوام والرواتب). Each policy is independent of the others. */
   attendance: z.object({
     /** CLOCK: the employee's check-in/out are the source of the worked time. SCHEDULE: the shift schedule is the
-     *  source; actual check-in/out (when recorded) only measure lateness, early leave and overtime. */
-    method: z.enum(['CLOCK', 'SCHEDULE']).default('CLOCK'),
+     *  source; actual check-in/out (when recorded) only measure lateness, early leave and overtime. ROSTER: the schedule
+     *  alone — every scheduled shift is worked as written; check-in/out play no part (absence = a manager's mark or the
+     *  shift taken off the schedule, overtime = a manual entry). */
+    method: z.enum(['CLOCK', 'SCHEDULE', 'ROSTER']).default('CLOCK'),
     graceMinutes: z.number().int().min(0).max(120).default(10),
     /** A scheduled shift with nothing recorded the next day: ABSENT automatically, or NO_RECORD (needs review). */
     autoAbsent: z.boolean().default(true),

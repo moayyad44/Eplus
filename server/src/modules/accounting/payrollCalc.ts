@@ -3,6 +3,7 @@ import type { Tx } from '../../lib/prisma';
 import { D, r3 } from '../../lib/money';
 import { dateOnlyStr } from '../../lib/dates';
 import { type EmpPolicy, type Policy, graceOf } from '../staff/policy';
+import { shiftWindow } from '../staff/attendance';
 
 /**
  * Turns a month of attendance into payslip lines, following the policy (Settings → الدوام والرواتب: staff, attendance and
@@ -30,11 +31,16 @@ export function values(profile: Pick<SalaryProfile, 'payType' | 'basic' | 'hourl
 
 export async function calculate(tx: Tx, profile: SalaryProfile, from: Date, to: Date, p: Policy, e: EmpPolicy) {
   const { hourly, dayValue, hourValue } = values(profile, p, e);
-  const [att, leaves, manual] = await Promise.all([
+  const roster = p.method === 'ROSTER';
+  const [allAtt, leaves, manual, shifts] = await Promise.all([
     tx.attendance.findMany({ where: { userId: profile.userId, date: { gte: from, lte: to } }, orderBy: { date: 'asc' } }),
     tx.leave.findMany({ where: { userId: profile.userId, status: 'APPROVED', startDate: { lte: to }, endDate: { gte: from } } }),
     tx.overtimeEntry.findMany({ where: { userId: profile.userId, date: { gte: from, lte: to } }, orderBy: { startAt: 'asc' } }),
+    roster ? tx.shiftAssignment.findMany({ where: { userId: profile.userId, date: { gte: from, lte: to } } }) : Promise.resolve([]),
   ]);
+  // Schedule-only mode: the schedule is the attendance. Of the records only a manager's absence mark counts (the
+  // automatic marks and the check-in/out button are not used); lateness is fixed on the schedule, overtime entered by hand.
+  const att = roster ? allAtt.filter((r) => r.status === 'ABSENT' && r.recordedById) : allAtt;
   const items: Item[] = [];
   const zero = D(0);
   const onLeave = new Set<string>();
@@ -53,8 +59,13 @@ export async function calculate(tx: Tx, profile: SalaryProfile, from: Date, to: 
 
   // Records are per shift; days are counted once (a doctor with two shifts in a day works or misses one day).
   let regularMinutes = 0, lateCount = 0, lateMinutes = 0, earlyMinutes = 0;
-  const present = new Set(att.filter((r) => r.checkIn || r.workedMinutes > 0).map((r) => dateOnlyStr(r.date)));
-  const review = new Set(att.filter((r) => !r.reviewedAt && (r.status === 'NO_RECORD' || (r.checkIn && !r.checkOut))).map((r) => dateOnlyStr(r.date)));
+  const absentShift = new Set(att.map((r) => r.shiftAssignmentId));
+  const worked = shifts.filter((a) => !absentShift.has(a.id) && !onLeave.has(dateOnlyStr(a.date)));
+  const present = roster
+    ? new Set(worked.map((a) => dateOnlyStr(a.date)))
+    : new Set(att.filter((r) => r.checkIn || r.workedMinutes > 0).map((r) => dateOnlyStr(r.date)));
+  const review = new Set(roster ? [] : att.filter((r) => !r.reviewedAt && (r.status === 'NO_RECORD' || (r.checkIn && !r.checkOut))).map((r) => dateOnlyStr(r.date)));
+  if (roster) for (const a of worked) { const w = shiftWindow(a); regularMinutes += Math.round((w.end.getTime() - w.start.getTime()) / 60_000); }
   const absentDays = new Map<string, typeof att>();
   for (const r of att) if (r.status === 'ABSENT' && !onLeave.has(dateOnlyStr(r.date))) absentDays.set(dateOnlyStr(r.date), [...(absentDays.get(dateOnlyStr(r.date)) ?? []), r]);
   let absenceDays = 0;
@@ -74,7 +85,7 @@ export async function calculate(tx: Tx, profile: SalaryProfile, from: Date, to: 
       : { kind: 'ABSENCE', sourceType: 'attendance', sourceId: r.id, date: r.date, minutes: 0, days: 0, amount: zero, state: 'SAME_DAY', note: 'شفت آخر في نفس يوم الغياب (يُحسب يوماً واحداً)' }));
   }
   const workDays = present.size, reviewDays = review.size;
-  for (const r of att) {
+  for (const r of roster ? [] : att) {
     const worked = Math.max(0, r.workedMinutes - r.overtimeMinutes);
     regularMinutes += worked;
 

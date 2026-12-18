@@ -326,7 +326,9 @@ staffRouter.get(
     const record = open
       ?? (assignment ? await prisma.attendance.findUnique({ where: { userId_date_slot: { userId, date: assignment.date, slot: assignment.id } } })
         : await prisma.attendance.findFirst({ where: { userId, date: dateOnly(now) }, orderBy: { updatedAt: 'desc' } }));
-    res.json({ record, assignment, canCheckIn: can(req.ctx, 'attendance.check_in'), canCheckOut: can(req.ctx, 'attendance.check_out') });
+    // Schedule-only mode: the check-in/out button is not used (anyone could press it from someone else's account).
+    const roster = (await getPolicy()).method === 'ROSTER';
+    res.json({ record, assignment, roster, canCheckIn: !roster && can(req.ctx, 'attendance.check_in'), canCheckOut: !roster && can(req.ctx, 'attendance.check_out') });
   }),
 );
 
@@ -474,7 +476,7 @@ staffRouter.get(
     };
     const scope = !can(req.ctx, 'attendance.manage') ? req.ctx.userId : q.userId;
     // Shifts that are over with nothing recorded are listed too (not saved): «لم يسجل الحضور», needing review.
-    const virtual = !q.status || q.status === 'NO_RECORD' ? await missingShifts(scope, dateOnly(q.from), dateOnly(q.to)) : [];
+    const virtual = policy.method !== 'ROSTER' && (!q.status || q.status === 'NO_RECORD') ? await missingShifts(scope, dateOnly(q.from), dateOnly(q.to)) : [];
     const [page, total, totals] = await Promise.all([
       virtual.length
         ? prisma.attendance.findMany({ where, orderBy: [{ date: 'desc' }], include: recordInclude, take: 5000 })

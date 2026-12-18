@@ -71,12 +71,16 @@ export async function runScan(now = new Date()) {
     }
   }
 
+  // Schedule-only mode: check-in/out play no part, so nobody is reminded and nothing is recorded for a shift.
+  const { autoAbsent, method } = await getSetting('attendance');
+  const roster = method === 'ROSTER';
+
   // 5. Shifts that ended while the employee is still checked in
   const openShifts = await prisma.shiftAssignment.findMany({
     where: { date: { gte: addDays(today, -1), lte: today }, userId: { not: null }, attendance: { some: { checkIn: { not: null }, checkOut: null } } },
     include: { user: { select: { id: true, fullName: true } } },
   });
-  for (const a of openShifts) {
+  for (const a of roster ? [] : openShifts) {
     if (shiftWindow(a).end > now) continue;
     if (!a.userId) continue;
     await notifyUsers([a.userId], { type: 'SHIFT_ENDING', title: 'انتهى الشفت', body: 'لا تنسَ تسجيل المغادرة', link: '/staff/attendance', dedupeKey: `shiftend:${a.id}` });
@@ -85,8 +89,7 @@ export async function runScan(now = new Date()) {
   // 6. Yesterday's scheduled staff with nothing recorded: approved leave → LEAVE; otherwise ABSENT, or NO_RECORD
   // (not assumed present nor absent, waiting for a manager's review) when automatic absence is turned off.
   const yesterday = addDays(today, -1);
-  const { autoAbsent } = await getSetting('attendance');
-  const missing = await prisma.shiftAssignment.findMany({ where: { date: yesterday, userId: { not: null }, attendance: { none: {} } }, select: { id: true, userId: true } });
+  const missing = roster ? [] : await prisma.shiftAssignment.findMany({ where: { date: yesterday, userId: { not: null }, attendance: { none: {} } }, select: { id: true, userId: true } });
   for (const m of missing) {
     if (!m.userId) continue; // vacant slot
     const onLeave = await prisma.leave.findFirst({ where: { userId: m.userId, status: 'APPROVED', startDate: { lte: yesterday }, endDate: { gte: yesterday } } });

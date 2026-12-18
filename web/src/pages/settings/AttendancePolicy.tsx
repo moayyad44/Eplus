@@ -9,7 +9,7 @@ import { Button, Card, CardHeader, Field, Input, PageLoader, Select, Switch, Tex
 
 type Effect = 'PAID' | 'HALF' | 'UNPAID';
 export interface AttendancePolicy {
-  method: 'CLOCK' | 'SCHEDULE'; graceMinutes: number; autoAbsent: boolean;
+  method: 'CLOCK' | 'SCHEDULE' | 'ROSTER'; graceMinutes: number; autoAbsent: boolean;
   late: { deduct: boolean; rounding: 'MINUTE' | 'Q15' | 'Q30' | 'HOUR'; method: 'HOUR_VALUE' | 'FIXED' | 'PERCENT'; fixedAmount: number; percent: number; mode: 'AUTO' | 'APPROVAL'; allowExemption: boolean; allowExcuse: boolean };
   early: { deduct: boolean };
   overtime: { enabled: boolean; requireCheckout: boolean; minMinutes: number; method: 'HOUR_VALUE' | 'MULTIPLIER' | 'FIXED'; multiplier: number; fixedRate: number; holidayEnabled: boolean; holidayMultiplier: number; holidayWeekdays: number[]; holidays: string[]; needsApproval: boolean };
@@ -75,10 +75,11 @@ export function AttendancePolicyCard() {
       </Card>
 
       <Section title={s('method')} hint={s('methodHint')}>
-        <Choice value={v.method} disabled={dis} onChange={(method) => setV({ ...v, method })} options={(['CLOCK', 'SCHEDULE'] as const).map((k) => ({ key: k, label: s(`m.${k}`), hint: s(`m.${k}_d`) }))} />
+        <Choice value={v.method} disabled={dis} onChange={(method) => setV({ ...v, method })} options={(['ROSTER', 'SCHEDULE', 'CLOCK'] as const).map((k) => ({ key: k, label: s(`m.${k}`), hint: s(`m.${k}_d`) }))} />
+        {v.method === 'ROSTER' && <p className="rounded-xl bg-primary-50 p-3 text-xs leading-6 text-primary-800">{s('rosterNote')}</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={s('grace')} hint={s('graceHint')}><Input type="number" min={0} max={120} dir="ltr" disabled={dis} value={v.graceMinutes} onChange={(e) => setV({ ...v, graceMinutes: num(e.target.value) })} /></Field>
-          <Switch checked={v.autoAbsent} disabled={dis} onChange={(autoAbsent) => setV({ ...v, autoAbsent })} label={s('autoAbsent')} hint={s('autoAbsentHint')} />
+          {v.method !== 'ROSTER' && <Switch checked={v.autoAbsent} disabled={dis} onChange={(autoAbsent) => setV({ ...v, autoAbsent })} label={s('autoAbsent')} hint={s('autoAbsentHint')} />}
         </div>
       </Section>
 

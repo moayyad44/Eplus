@@ -52,7 +52,7 @@ export async function evaluateFor(db: Db, userId: string, a: Slot | null, checkI
   const policy = p ?? await getPolicy(db);
   const emp = e ?? (await empPolicies(db, [userId])).get(userId) ?? {};
   const ctx = await context(db, userId, a);
-  return evaluateAttendance(a, checkIn, checkOut, { graceMinutes: graceOf(policy, emp), method: policy.method, requireCheckout: policy.overtime.requireCheckout, ...ctx });
+  return evaluateAttendance(a, checkIn, checkOut, { graceMinutes: graceOf(policy, emp), method: policy.method === 'CLOCK' ? 'CLOCK' : 'SCHEDULE', requireCheckout: policy.overtime.requireCheckout, ...ctx });
 }
 
 /** The shift a check-in belongs to: the one whose window (from 3 hours before its start) contains the moment. */
