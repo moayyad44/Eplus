@@ -8,6 +8,14 @@ import { Field, Textarea } from './form';
 
 const sizes = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' };
 
+/**
+ * Page scroll is locked while any dialog is open. Counted, not saved/restored per dialog: two dialogs closing in the
+ * same render (a confirm over another dialog) would otherwise restore each other's lock and leave the page frozen.
+ */
+let openDialogs = 0;
+function lockScroll() { if (openDialogs++ === 0) document.body.style.overflow = 'hidden'; }
+function unlockScroll() { openDialogs = Math.max(0, openDialogs - 1); if (openDialogs === 0) document.body.style.overflow = ''; }
+
 export function Dialog({
   open, onClose, title, subtitle, children, footer, size = 'md', dismissable = true,
 }: { open: boolean; onClose: () => void; title: ReactNode; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode; size?: keyof typeof sizes; dismissable?: boolean }) {
@@ -24,8 +32,7 @@ export function Dialog({
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && dismissableRef.current && onCloseRef.current();
     document.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    lockScroll();
     // Focus the first field once, when the dialog opens — never while the user is typing.
     const id = setTimeout(() => {
       if (!panel.current || panel.current.contains(document.activeElement)) return;
@@ -34,7 +41,7 @@ export function Dialog({
     return () => {
       clearTimeout(id);
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
+      unlockScroll();
     };
   }, [open]);
   if (!open) return null;
