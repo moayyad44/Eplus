@@ -58,4 +58,19 @@ describe('social security and fixed deductions', () => {
     expect(e!.lines.some((l) => l.description?.includes('حصة المنشأة') && n(l.debit) === 71.25)).toBe(true);
     await prisma.salaryProfile.updateMany({ where: { userId: emp }, data: { isActive: false } });
   });
+
+  it('a salary subject to social security other than the basic, and rates changed in the settings', async () => {
+    const r = await admin.put(`/api/accounting/payroll/profiles/${emp}`, { basic: 500, socialSecurity: true, ssWage: 400 });
+    expect([r.status, n(r.body.ssWage)]).toEqual([200, 400]);
+    const cur = (await admin.get('/api/settings/attendance')).body;
+    expect((await admin.put('/api/settings/attendance', { ...cur, payroll: { ...cur.payroll, ssEmployeeRate: 8, ssEmployerRate: 15 }, reason: 'تعديل نسب الضمان' })).status).toBe(200);
+    const run = await admin.post('/api/accounting/payroll/runs', { month: `${Y}-12` });
+    expect(run.status, JSON.stringify(run.body)).toBe(201);
+    const s = run.body.slips.find((x: Slip) => x.userId === emp) as Slip;
+    expect([n(s.socialSecurity), n(s.ssEmployer), n(s.net)]).toEqual([32, 60, 468]); // 8% and 15% of 400; 500 − 32
+    // cleared: back to the basic
+    expect(n((await admin.put(`/api/accounting/payroll/profiles/${emp}`, { basic: 500, socialSecurity: true, ssWage: null })).body.ssWage ?? 0)).toBe(0);
+    await admin.put('/api/settings/attendance', { ...cur, reason: 'إرجاع النسب' });
+    await prisma.salaryProfile.updateMany({ where: { userId: emp }, data: { isActive: false } });
+  });
 });

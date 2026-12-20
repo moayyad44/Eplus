@@ -139,8 +139,9 @@ export async function calculate(tx: Tx, profile: SalaryProfile, from: Date, to: 
 
   // Social security on the basic salary (monthly salaries only) and the fixed monthly deductions, from the profile.
   if (!hourly && profile.socialSecurity) {
-    const base = D(profile.basic);
-    items.push({ kind: 'SS', sourceType: 'profile', sourceId: 'ss', date: from, minutes: 0, days: 0, amount: base.mul(p.payroll.ssEmployeeRate).div(100), state: 'DEDUCTED', note: `حصة الموظف ${p.payroll.ssEmployeeRate}% من الراتب الأساسي ${r3(base)}` });
+    const base = profile.ssWage !== null ? D(profile.ssWage) : D(profile.basic);
+    const of = profile.ssWage !== null ? 'الراتب الخاضع للضمان' : 'الراتب الأساسي';
+    items.push({ kind: 'SS', sourceType: 'profile', sourceId: 'ss', date: from, minutes: 0, days: 0, amount: base.mul(p.payroll.ssEmployeeRate).div(100), state: 'DEDUCTED', note: `حصة الموظف ${p.payroll.ssEmployeeRate}% من ${of} ${r3(base)}` });
     items.push({ kind: 'SS_EMPLOYER', sourceType: 'profile', sourceId: 'ss-employer', date: from, minutes: 0, days: 0, amount: base.mul(p.payroll.ssEmployerRate).div(100), state: 'EMPLOYER', note: `حصة المنشأة ${p.payroll.ssEmployerRate}% (على العيادة، لا تُخصم من الراتب)` });
   }
   (profile.fixedDeductions as { name: string; amount: number; accountId: string }[] ?? []).forEach((f, i) => {

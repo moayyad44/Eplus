@@ -2977,6 +2977,8 @@ model SalaryProfile {
   /// Social security: the employee's share is deducted from the basic salary every month and the clinic's share is
   /// recorded with it (rates in the payroll settings). Monthly salaries only.
   socialSecurity  Boolean @default(false)
+  /// Salary subject to social security (null = the basic salary).
+  ssWage          Decimal? @db.Decimal(12, 3)
   /// Fixed monthly deductions ([{ name, amount, accountId }]): each is credited to its own account.
   fixedDeductions Json    @default("[]")
   paymentMethod String   @default("TRANSFER")

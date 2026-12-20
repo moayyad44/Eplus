@@ -233,7 +233,7 @@ function Payslip({ run, slip, onBack }: { run: Run; slip: Slip; onBack: () => vo
   );
 }
 
-interface Prof { user: { id: string; fullName: string; staffType: string | null; role: { name: string } }; profile: { jobTitle: string | null; payType: 'MONTHLY' | 'HOURLY'; basic: string; hourlyRate: string; allowances: { name: string; amount: number }[]; socialSecurity?: boolean; fixedDeductions?: { name: string; amount: number; accountId: string }[]; paymentMethod: string; treasuryId: string | null; isActive: boolean; policy?: EmpPolicy } | null; accountId: string | null }
+interface Prof { user: { id: string; fullName: string; staffType: string | null; role: { name: string } }; profile: { jobTitle: string | null; payType: 'MONTHLY' | 'HOURLY'; basic: string; hourlyRate: string; allowances: { name: string; amount: number }[]; socialSecurity?: boolean; ssWage?: string | null; fixedDeductions?: { name: string; amount: number; accountId: string }[]; paymentMethod: string; treasuryId: string | null; isActive: boolean; policy?: EmpPolicy } | null; accountId: string | null }
 function Profiles() {
   const { t } = useTranslation();
   const { can } = useAuth();
@@ -271,12 +271,13 @@ function ProfileForm({ p, onClose }: { p: Prof; onClose: () => void }) {
   const [v, setV] = useState({ jobTitle: p.profile?.jobTitle ?? '', payType: p.profile?.payType ?? 'MONTHLY', basic: p.profile ? String(Number(p.profile.basic)) : '', hourlyRate: p.profile ? String(Number(p.profile.hourlyRate)) : '', paymentMethod: p.profile?.paymentMethod ?? 'TRANSFER', treasuryId: p.profile?.treasuryId ?? '', isActive: p.profile?.isActive ?? true });
   const [al, setAl] = useState<{ name: string; amount: string }[]>((p.profile?.allowances ?? []).map((a) => ({ name: a.name, amount: String(a.amount) })));
   const [ss, setSs] = useState(p.profile?.socialSecurity ?? false);
+  const [ssWage, setSsWage] = useState(p.profile?.ssWage != null ? String(Number(p.profile.ssWage)) : '');
   const [fx, setFx] = useState<{ name: string; amount: string; accountId: string }[]>((p.profile?.fixedDeductions ?? []).map((f) => ({ name: f.name, amount: String(f.amount), accountId: f.accountId })));
   const general = useAttendancePolicy().data;
   // A new profile starts with the pay type chosen in Settings → الدوام والرواتب.
   useEffect(() => { if (!p.profile && general) setV((x) => ({ ...x, payType: general.payroll.defaultPayType })); }, [general, p.profile]);
   const [pol, setPol] = useState<EmpPolicy>(p.profile?.policy ?? {});
-  const save = useApiMutation(() => api.put(`/accounting/payroll/profiles/${p.user.id}`, { ...v, jobTitle: v.jobTitle || null, basic: Number(v.basic || 0), hourlyRate: Number(v.hourlyRate || 0), treasuryId: v.treasuryId || null, allowances: al.filter((a) => a.name).map((a) => ({ name: a.name, amount: Number(a.amount || 0) })), socialSecurity: v.payType === 'MONTHLY' && ss, fixedDeductions: fx.filter((f) => f.name || f.amount).map((f) => ({ name: f.name, amount: Number(f.amount || 0), accountId: f.accountId })), policy: Object.fromEntries(Object.entries(pol).filter(([, x]) => x !== undefined && x !== '')), ...(canAcc && { accountId: acc || null }) }), { invalidate: [['acc']], onSuccess: onClose });
+  const save = useApiMutation(() => api.put(`/accounting/payroll/profiles/${p.user.id}`, { ...v, jobTitle: v.jobTitle || null, basic: Number(v.basic || 0), hourlyRate: Number(v.hourlyRate || 0), treasuryId: v.treasuryId || null, allowances: al.filter((a) => a.name).map((a) => ({ name: a.name, amount: Number(a.amount || 0) })), socialSecurity: v.payType === 'MONTHLY' && ss, ssWage: ss && ssWage !== '' ? Number(ssWage) : null, fixedDeductions: fx.filter((f) => f.name || f.amount).map((f) => ({ name: f.name, amount: Number(f.amount || 0), accountId: f.accountId })), policy: Object.fromEntries(Object.entries(pol).filter(([, x]) => x !== undefined && x !== '')), ...(canAcc && { accountId: acc || null }) }), { invalidate: [['acc']], onSuccess: onClose });
   return (
     <Dialog open onClose={onClose} title={p.user.fullName} footer={<><Button variant="outline" onClick={onClose}>{t('common.cancel')}</Button><Button loading={save.isPending} onClick={() => save.mutate(undefined)}>{t('common.save')}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -297,8 +298,9 @@ function ProfileForm({ p, onClose }: { p: Prof; onClose: () => void }) {
       {v.payType === 'MONTHLY' && (
         <div className="mt-3 rounded-xl border border-line p-3">
           <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={ss} onChange={(e) => setSs(e.target.checked)} />{t('ao.pay.ss')}</label>
+          {ss && <Field label={t('ao.pay.ssWage')} hint={t('ao.pay.ssWageHint')} className="mt-2 sm:w-72"><Input type="number" step="0.001" min="0" dir="ltr" placeholder={t('ao.pay.ssWageDefault', { b: amt0(v.basic || 0) })} value={ssWage} onChange={(e) => setSsWage(e.target.value)} /></Field>}
           {ss && general && (() => {
-            const b = Number(v.basic || 0);
+            const b = Number(ssWage !== '' ? ssWage : v.basic || 0);
             return <p className="mt-1 text-xs text-ink-soft">{t('ao.pay.ssCalc', { e: general.payroll.ssEmployeeRate, ea: amt0(b * general.payroll.ssEmployeeRate / 100), c: general.payroll.ssEmployerRate, ca: amt0(b * general.payroll.ssEmployerRate / 100) })}</p>;
           })()}
         </div>
