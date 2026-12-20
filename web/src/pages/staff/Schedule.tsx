@@ -29,6 +29,7 @@ export default function Schedule() {
   const [anchor, setAnchor] = useState(new Date());
   const [staffType, setStaffType] = useState('');
   const [assigning, setAssigning] = useState(false);
+  const [editing, setEditing] = useState<Assignment | null>(null);
   const [fixing, setFixing] = useState<{ userId: string; date: string; assignmentId?: string | null; checkIn?: string; checkOut?: string; existing?: boolean; shift?: { start: string; end: string } } | null>(null);
   const days = useMemo(() => {
     if (view === 'week') { const s = startOfWeek(anchor); return Array.from({ length: 7 }, (_, i) => addDays(s, i)); }
@@ -37,7 +38,7 @@ export default function Schedule() {
     return Array.from({ length: n }, (_, i) => addDays(first, i));
   }, [view, anchor]);
   const from = ymd(days[0]), to = ymd(days[days.length - 1]);
-  const q = useQuery({ queryKey: ['schedule', from, to, staffType], queryFn: () => api.get<{ assignments: Assignment[]; leaves: Leave[]; attendance: { userId: string; date: string; status: string; shiftAssignmentId: string | null }[] }>('/staff/schedule', { from, to, staffType: staffType || undefined }) });
+  const q = useQuery({ queryKey: ['schedule', from, to, staffType], queryFn: () => api.get<{ assignments: Assignment[]; leaves: Leave[]; roster?: boolean; attendance: { userId: string; date: string; status: string; shiftAssignmentId: string | null }[] }>('/staff/schedule', { from, to, staffType: staffType || undefined }) });
   const staff = useQuery({ queryKey: ['users', 'lookup'], queryFn: () => api.get<UserLite[]>('/users/lookup') });
   const del = useApiMutation((id: string) => api.del(`/staff/schedule/${id}`), { invalidate: [['schedule']], success: t('common.done') });
 
@@ -60,7 +61,7 @@ export default function Schedule() {
     const shifts = as.map((a) => {
       const end = new Date(`${k}T${a.endTime}:00`); if (a.endTime <= a.startTime) end.setDate(end.getDate() + 1);
       const att = recs.find((r) => r.shiftAssignmentId === a.id);
-      return { a, att, noRecord: !att && !onLeave && uid !== VACANT && !loose.length && end < now };
+      return { a, att, noRecord: !q.data?.roster && !att && !onLeave && uid !== VACANT && !loose.length && end < now };
     });
     return { as, onLeave, shifts, loose };
   };
@@ -117,10 +118,10 @@ export default function Schedule() {
                             <Fragment key={a.id}>
                               <button
                                 disabled={!can('shifts.manage')}
-                                onClick={async () => (await confirm({ message: `${t('staff.removeShift')}: ${a.user?.fullName ?? t('sx.vacant')} — ${a.shift.name} ${fmtDay(a.date)}`, danger: true })) && del.mutate(a.id)}
+                                onClick={() => setEditing(a)}
                                 className="mb-0.5 block w-full rounded-lg px-1.5 py-1 text-center font-semibold text-ink"
                                 style={{ background: `${a.shift.color ?? '#9dd6f4'}33`, borderInlineStart: `3px solid ${a.shift.color ?? '#6cc0ec'}` }}
-                                title={t('staff.removeShift')}
+                                title={t('staff.editShift')}
                               >
                                 {a.shift.name}<span className="block font-normal" dir="ltr">{a.startTime}–{a.endTime}</span>
                               </button>
@@ -159,9 +160,38 @@ export default function Schedule() {
           </div>
         )}
       </Card>
+      {editing && (
+        <ShiftDialog
+          a={editing}
+          onClose={() => setEditing(null)}
+          onDelete={async () => { if (await confirm({ message: `${t('staff.removeShift')}: ${editing.user?.fullName ?? t('sx.vacant')} — ${editing.shift.name} ${fmtDay(editing.date)}`, danger: true })) { del.mutate(editing.id); setEditing(null); } }}
+        />
+      )}
       {fixing && <RecordDialog users={staff.data ?? []} editing={!!fixing.existing} initial={fixing} onClose={() => setFixing(null)} />}
       {assigning && <AssignDialog staff={staff.data ?? []} onClose={() => setAssigning(false)} defaultFrom={from} defaultTo={to} />}
     </div>
+  );
+}
+
+/** One shift on the schedule: change its times (came late, stayed longer) or take it off. */
+function ShiftDialog({ a, onClose, onDelete }: { a: Assignment; onClose: () => void; onDelete: () => void }) {
+  const { t } = useTranslation();
+  const [v, setV] = useState({ startTime: a.startTime, endTime: a.endTime });
+  const save = useApiMutation(() => api.put(`/staff/schedule/${a.id}`, v), { invalidate: [['schedule'], ['attendance']], onSuccess: onClose });
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={`${a.user?.fullName ?? t('sx.vacant')} — ${a.shift.name}`}
+      footer={<><Button variant="outline" className="text-danger-700 me-auto" onClick={onDelete}>{t('staff.removeShift')}</Button><Button variant="outline" onClick={onClose}>{t('common.cancel')}</Button><Button loading={save.isPending} onClick={() => save.mutate(undefined)}>{t('common.save')}</Button></>}
+    >
+      <p className="mb-3 text-sm text-ink-soft">{fmtDay(a.date)}</p>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={t('staff.shiftStart')} error={save.fieldErrors.startTime}><Input type="time" dir="ltr" value={v.startTime} onChange={(e) => setV({ ...v, startTime: e.target.value })} /></Field>
+        <Field label={t('staff.shiftEnd')} error={save.fieldErrors.endTime}><Input type="time" dir="ltr" value={v.endTime} onChange={(e) => setV({ ...v, endTime: e.target.value })} /></Field>
+      </div>
+      <p className="mt-3 text-xs text-ink-muted">{t('staff.editShiftHint')}</p>
+    </Dialog>
   );
 }
 

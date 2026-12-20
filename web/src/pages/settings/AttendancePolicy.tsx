@@ -60,6 +60,8 @@ export function AttendancePolicyCard() {
   if (!v) return <PageLoader />;
   const s = (k: string) => t(`pol.s.${k}`);
   const set = <K extends keyof AttendancePolicy>(k: K, patch: Partial<AttendancePolicy[K]>) => setV({ ...v, [k]: { ...(v[k] as object), ...patch } });
+  // Schedule-only mode: lateness, early leave and overtime from check-in/out don't exist, so their settings are hidden.
+  const roster = v.method === 'ROSTER';
   const num = (x: string) => (x === '' ? 0 : Number(x));
   const dis = !edit;
   const effects: Effect[] = ['PAID', 'HALF', 'UNPAID'];
@@ -77,13 +79,13 @@ export function AttendancePolicyCard() {
       <Section title={s('method')} hint={s('methodHint')}>
         <Choice value={v.method} disabled={dis} onChange={(method) => setV({ ...v, method })} options={(['ROSTER', 'SCHEDULE', 'CLOCK'] as const).map((k) => ({ key: k, label: s(`m.${k}`), hint: s(`m.${k}_d`) }))} />
         {v.method === 'ROSTER' && <p className="rounded-xl bg-primary-50 p-3 text-xs leading-6 text-primary-800">{s('rosterNote')}</p>}
-        <div className="grid gap-4 sm:grid-cols-2">
+        {!roster && <div className="grid gap-4 sm:grid-cols-2">
           <Field label={s('grace')} hint={s('graceHint')}><Input type="number" min={0} max={120} dir="ltr" disabled={dis} value={v.graceMinutes} onChange={(e) => setV({ ...v, graceMinutes: num(e.target.value) })} /></Field>
           {v.method !== 'ROSTER' && <Switch checked={v.autoAbsent} disabled={dis} onChange={(autoAbsent) => setV({ ...v, autoAbsent })} label={s('autoAbsent')} hint={s('autoAbsentHint')} />}
-        </div>
+        </div>}
       </Section>
 
-      <Section title={s('lateTitle')} hint={s('lateHint')} on={v.late.deduct} disabled={dis} onToggle={(deduct) => set('late', { deduct })}>
+      {!roster && <Section title={s('lateTitle')} hint={s('lateHint')} on={v.late.deduct} disabled={dis} onToggle={(deduct) => set('late', { deduct })}>
         <Field label={s('rounding')} hint={s('roundingHint')} group><Choice value={v.late.rounding} disabled={dis} onChange={(rounding) => set('late', { rounding })} options={(['MINUTE', 'Q15', 'Q30', 'HOUR'] as const).map((k) => ({ key: k, label: s(`r.${k}`) }))} /></Field>
         <Field label={s('lateMethod')} group><Choice value={v.late.method} disabled={dis} onChange={(method) => set('late', { method })} options={(['HOUR_VALUE', 'FIXED', 'PERCENT'] as const).map((k) => ({ key: k, label: s(`lm.${k}`) }))} /></Field>
         {v.late.method === 'FIXED' && <Field label={s('fixedAmount')} className="sm:w-60"><Input type="number" min={0} step="0.001" dir="ltr" disabled={dis} value={v.late.fixedAmount} onChange={(e) => set('late', { fixedAmount: num(e.target.value) })} /></Field>}
@@ -91,17 +93,17 @@ export function AttendancePolicyCard() {
         <Field label={s('lateMode')} group><Choice value={v.late.mode} disabled={dis} onChange={(mode) => set('late', { mode })} options={(['AUTO', 'APPROVAL'] as const).map((k) => ({ key: k, label: s(`mode.${k}`) }))} /></Field>
         <Switch checked={v.late.allowExemption} disabled={dis} onChange={(allowExemption) => set('late', { allowExemption })} label={s('allowExemption')} />
         <Switch checked={v.late.allowExcuse} disabled={dis} onChange={(allowExcuse) => set('late', { allowExcuse })} label={s('allowExcuse')} />
-      </Section>
+      </Section>}
 
-      <Section title={s('earlyTitle')} hint={s('earlyHint')} on={v.early.deduct} disabled={dis} onToggle={(deduct) => set('early', { deduct })} />
+      {!roster && <Section title={s('earlyTitle')} hint={s('earlyHint')} on={v.early.deduct} disabled={dis} onToggle={(deduct) => set('early', { deduct })} />}
 
       <Section title={s('otTitle')} hint={s('otHint')} on={v.overtime.enabled} disabled={dis} onToggle={(enabled) => set('overtime', { enabled })}>
-        <Switch checked={v.overtime.requireCheckout} disabled={dis} onChange={(requireCheckout) => set('overtime', { requireCheckout })} label={s('requireCheckout')} hint={s('requireCheckoutHint')} />
-        <Field label={s('minMinutes')} className="sm:w-60"><Input type="number" min={0} max={240} dir="ltr" disabled={dis} value={v.overtime.minMinutes} onChange={(e) => set('overtime', { minMinutes: num(e.target.value) })} /></Field>
+        {!roster && <Switch checked={v.overtime.requireCheckout} disabled={dis} onChange={(requireCheckout) => set('overtime', { requireCheckout })} label={s('requireCheckout')} hint={s('requireCheckoutHint')} />}
+        {!roster && <Field label={s('minMinutes')} className="sm:w-60"><Input type="number" min={0} max={240} dir="ltr" disabled={dis} value={v.overtime.minMinutes} onChange={(e) => set('overtime', { minMinutes: num(e.target.value) })} /></Field>}
         <Field label={s('otMethod')} group><Choice value={v.overtime.method} disabled={dis} onChange={(method) => set('overtime', { method })} options={(['HOUR_VALUE', 'MULTIPLIER', 'FIXED'] as const).map((k) => ({ key: k, label: s(`om.${k}`) }))} /></Field>
         {v.overtime.method === 'MULTIPLIER' && <Field label={s('multiplier')} className="sm:w-60"><Input type="number" min={1} max={5} step="0.05" dir="ltr" disabled={dis} value={v.overtime.multiplier} onChange={(e) => set('overtime', { multiplier: num(e.target.value) })} /></Field>}
         {v.overtime.method === 'FIXED' && <Field label={s('fixedRate')} className="sm:w-60"><Input type="number" min={0} step="0.001" dir="ltr" disabled={dis} value={v.overtime.fixedRate} onChange={(e) => set('overtime', { fixedRate: num(e.target.value) })} /></Field>}
-        <Switch checked={v.overtime.needsApproval} disabled={dis} onChange={(needsApproval) => set('overtime', { needsApproval })} label={s('otApproval')} />
+        {!roster && <Switch checked={v.overtime.needsApproval} disabled={dis} onChange={(needsApproval) => set('overtime', { needsApproval })} label={s('otApproval')} />}
         <Switch checked={v.overtime.holidayEnabled} disabled={dis} onChange={(holidayEnabled) => set('overtime', { holidayEnabled })} label={s('holidayEnabled')} />
         {v.overtime.holidayEnabled && (
           <div className="grid gap-4 rounded-xl bg-surface-subtle p-3 sm:grid-cols-2">

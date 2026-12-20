@@ -11,7 +11,7 @@ import { addDays, dateOnly, dateOnlyStr, ymd } from '../../lib/dates';
 import { notifyPermission } from '../../lib/notify';
 import { can, type Ctx } from '../../auth/context';
 import { shiftWindow } from './attendance';
-import { assertOpen, display, empPolicies, evaluateFor, getPolicy, shiftAt } from './policy';
+import { assertOpen, display, empPolicies, evaluateFor, getPolicy, reevaluate, shiftAt } from './policy';
 
 export const staffRouter = Router();
 
@@ -38,9 +38,11 @@ staffRouter.get(
         where: { status: 'APPROVED', startDate: { lte: range.lte }, endDate: { gte: range.gte }, ...(q.userId && { userId: q.userId }), user: userFilter },
         include: { user: userMini },
       }),
-      prisma.attendance.findMany({ where: { date: range, ...(q.userId && { userId: q.userId }) }, select: { userId: true, date: true, status: true, shiftAssignmentId: true } }),
+      prisma.attendance.findMany({ where: { date: range, ...(q.userId && { userId: q.userId }) }, select: { userId: true, date: true, status: true, shiftAssignmentId: true, recordedById: true } }),
     ]);
-    res.json({ assignments, leaves, attendance });
+    // Schedule-only mode: the schedule is the attendance; of the records only a manager's absence mark is shown.
+    const roster = (await getPolicy()).method === 'ROSTER';
+    res.json({ assignments, leaves, roster, attendance: roster ? attendance.filter((a) => a.status === 'ABSENT' && a.recordedById) : attendance });
   }),
 );
 
@@ -87,6 +89,27 @@ staffRouter.post(
   }),
 );
 
+/** A shift's start and end changed on the schedule (an employee who came late or stayed, when the schedule is the source). */
+staffRouter.put(
+  '/schedule/:id',
+  requirePerm('shifts.manage'),
+  ah(async (req, res) => {
+    const body = parse(z.object({ startTime: hhmm, endTime: hhmm, notes: nullableStr(300).optional() }), req.body);
+    if (body.startTime === body.endTime) throw badRequest('وقت النهاية نفس وقت البداية');
+    const row = await prisma.$transaction(async (tx) => {
+      const a = await tx.shiftAssignment.findUnique({ where: { id: req.params.id }, include: { user: { select: { fullName: true } } } });
+      if (!a) throw notFound();
+      await assertOpen(tx, [a.date]);
+      const updated = await tx.shiftAssignment.update({ where: { id: a.id }, data: { startTime: body.startTime, endTime: body.endTime, ...(body.notes !== undefined && { notes: body.notes }) } });
+      // Lateness, early leave and overtime of a recorded attendance follow the new times.
+      if (a.userId) await reevaluate(tx, [a.userId], a.date, a.date, await getPolicy(tx), await empPolicies(tx, [a.userId]));
+      await audit(tx, req.ctx, { action: 'schedule.update', entityType: 'shift_assignment', entityId: a.id, summary: `${a.user?.fullName ?? 'شاغر'} ${dateOnlyStr(a.date)}: ${a.startTime}–${a.endTime} ← ${body.startTime}–${body.endTime}`, before: a, after: updated });
+      return updated;
+    });
+    res.json(row);
+  }),
+);
+
 staffRouter.delete(
   '/schedule/:id',
   requirePerm('shifts.manage'),
@@ -97,7 +120,11 @@ staffRouter.delete(
       // Only the daily scanner's empty mark (no check-in/out, nobody touched it) may go with the shift; real attendance stays.
       const autoOnly = a.attendance.every((r) => !r.checkIn && !r.checkOut && ['NO_RECORD', 'ABSENT', 'LEAVE'].includes(r.status)
         && !r.recordedById && !r.editedById && !r.reviewedAt && !r.excused && !r.lateDecision && !r.lateExcuse && !r.overtimeDecision);
-      if (!autoOnly) throw badRequest('لا يمكن حذف دوام عليه حضور مسجل');
+      // Schedule-only mode: the employee's own button presses are not attendance, so they go with the shift; a record a
+      // manager entered or corrected still stays.
+      const roster = (await getPolicy(tx)).method === 'ROSTER';
+      const ownOnly = roster && a.attendance.every((r) => (!r.recordedById || r.recordedById === r.userId) && !r.editedById && !r.reviewedAt);
+      if (!autoOnly && !ownOnly) throw badRequest('لا يمكن حذف دوام عليه حضور مسجل');
       // Its history (purchase, protection, swap, release, coverage) and any E Coin spent on it must stay traceable.
       if (a._count.events || a._count.coverages || (await tx.eCoinTxn.count({ where: { assignmentId: a.id } }))) {
         throw badRequest('لا يمكن حذف دوام عليه عمليات (شراء، تأمين، تبديل، تنازل أو تغطية). أعد توزيعه بدلاً من حذفه');

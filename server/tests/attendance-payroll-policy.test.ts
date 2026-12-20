@@ -376,6 +376,26 @@ describe('schedule only (no check-in/out): the schedule is the attendance', () =
     expect([n(h.hours), n(h.basic), h.workDays]).toEqual([24, 96, 3]);
   });
 
+  it('the schedule shows only a manager\'s absence; a shift\'s times are edited in place; a shift with only button presses can be deleted', async () => {
+    const sch = (await admin.get(`/api/staff/schedule?from=${dj(1)}&to=${dj(5)}`)).body;
+    expect(sch.roster).toBe(true);
+    expect(sch.attendance.filter((a: { userId: string }) => a.userId === R).map((a: { status: string }) => a.status)).toEqual(['ABSENT']); // day 3 only
+    // came an hour late on day 1 (hourly employee): the shift is shortened, the hours follow
+    expect((await clerk.put(`/api/staff/schedule/${sid[HR][1]}`, { startTime: '09:00', endTime: '16:00' })).status).toBe(403);
+    const e = await admin.put(`/api/staff/schedule/${sid[HR][1]}`, { startTime: '09:00', endTime: '16:00' });
+    expect([e.status, e.body.startTime]).toEqual([200, '09:00']);
+    expect((await admin.put(`/api/staff/schedule/${sid[HR][1]}`, { startTime: '09:00', endTime: '09:00' })).status).toBe(400);
+    // day 4 has only the employee's own late check-in: the shift can still be taken off the schedule
+    await prisma.attendance.updateMany({ where: { shiftAssignmentId: sid[R][4] }, data: { recordedById: R } });
+    expect((await admin.del(`/api/staff/schedule/${sid[R][4]}`)).status).toBe(200);
+    // the manager's absence mark on day 3 keeps its shift
+    expect((await admin.del(`/api/staff/schedule/${sid[R][3]}`)).status).toBe(400);
+    const run = await prisma.payrollRun.findFirstOrThrow({ where: { month: JUN } });
+    const re = await admin.post(`/api/accounting/payroll/runs/${run.id}/recalculate`, {});
+    expect(re.status, JSON.stringify(re.body)).toBe(200);
+    expect(n(slipOf(re.body, HR).hours)).toBe(23);
+  });
+
   it('the check-in button is hidden and shifts with nothing recorded are not listed as missing', async () => {
     const me = await clerk.get('/api/staff/attendance/me');
     expect([me.body.roster, me.body.canCheckIn, me.body.canCheckOut]).toEqual([true, false, false]);
