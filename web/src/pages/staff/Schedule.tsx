@@ -18,6 +18,12 @@ interface Leave { id: string; userId: string; startDate: string; endDate: string
 interface Shift { id: string; name: string; type: string; startTime: string; endTime: string; color: string | null }
 
 const VACANT = '__vacant__';
+/** Length of a shift in hours (an overnight shift ends the next day): 12, 7, 7.5 … */
+const shiftHours = (start: string, end: string) => {
+  const m = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
+  let d = m(end) - m(start); if (d <= 0) d += 24 * 60;
+  return Math.round((d / 60) * 100) / 100;
+};
 
 const statusTone = (st: string) => (['ABSENT', 'LATE_AND_EARLY'].includes(st) ? 'text-danger-600' : st === 'PRESENT' ? 'text-success-700' : st === 'NO_RECORD' ? 'text-ink-muted' : 'text-warning-700');
 
@@ -108,7 +114,10 @@ export default function Schedule() {
               <tbody>
                 {people.map((u) => (
                   <tr key={u.id}>
-                    <td className="sticky start-0 z-[1] border-b border-line bg-white p-2"><b className={clsx('text-sm', u.id === VACANT && 'text-warning-700')}>{u.fullName}</b>{u.id !== VACANT && <span className="block text-ink-muted">{t(`enum.StaffType.${u.staffType}`)}</span>}</td>
+                    <td className="sticky start-0 z-[1] border-b border-line bg-white p-2"><b className={clsx('text-sm', u.id === VACANT && 'text-warning-700')}>{u.fullName}</b>{u.id !== VACANT && <span className="block text-ink-muted">{t(`enum.StaffType.${u.staffType}`)}</span>}{u.id !== VACANT && (() => {
+                      const total = q.data?.assignments.filter((a) => a.userId === u.id).reduce((sum, a) => sum + shiftHours(a.startTime, a.endTime), 0) ?? 0;
+                      return total > 0 && <span className="mt-0.5 block text-[11px] font-semibold text-primary-700">{t('staff.totalHours', { n: Math.round(total * 100) / 100 })}</span>;
+                    })()}</td>
                     {days.map((d) => {
                       const c = cell(u.id, d);
                       return (
@@ -124,6 +133,7 @@ export default function Schedule() {
                                 title={t('staff.editShift')}
                               >
                                 {a.shift.name}<span className="block font-normal" dir="ltr">{a.startTime}–{a.endTime}</span>
+                                <span className="block text-[10px] font-normal text-ink-muted">{t('staff.hoursN', { n: shiftHours(a.startTime, a.endTime) })}</span>
                               </button>
                               {(att || noRecord) && (
                                 <button
@@ -183,13 +193,14 @@ function ShiftDialog({ a, onClose, onDelete }: { a: Assignment; onClose: () => v
       open
       onClose={onClose}
       title={`${a.user?.fullName ?? t('sx.vacant')} — ${a.shift.name}`}
-      footer={<><Button variant="outline" className="text-danger-700 me-auto" onClick={onDelete}>{t('staff.removeShift')}</Button><Button variant="outline" onClick={onClose}>{t('common.cancel')}</Button><Button loading={save.isPending} onClick={() => save.mutate(undefined)}>{t('common.save')}</Button></>}
+      footer={<><Button variant="danger" className="me-auto" onClick={onDelete}>{t('staff.removeShift')}</Button><Button variant="outline" onClick={onClose}>{t('common.cancel')}</Button><Button loading={save.isPending} onClick={() => save.mutate(undefined)}>{t('common.save')}</Button></>}
     >
       <p className="mb-3 text-sm text-ink-soft">{fmtDay(a.date)}</p>
       <div className="grid grid-cols-2 gap-3">
         <Field label={t('staff.shiftStart')} error={save.fieldErrors.startTime}><Input type="time" dir="ltr" value={v.startTime} onChange={(e) => setV({ ...v, startTime: e.target.value })} /></Field>
         <Field label={t('staff.shiftEnd')} error={save.fieldErrors.endTime}><Input type="time" dir="ltr" value={v.endTime} onChange={(e) => setV({ ...v, endTime: e.target.value })} /></Field>
       </div>
+      {/^\d\d:\d\d/.test(v.startTime) && /^\d\d:\d\d/.test(v.endTime) && <p className="mt-3 text-sm font-semibold">{t('staff.hoursN', { n: shiftHours(v.startTime, v.endTime) })}</p>}
       <p className="mt-3 text-xs text-ink-muted">{t('staff.editShiftHint')}</p>
     </Dialog>
   );
