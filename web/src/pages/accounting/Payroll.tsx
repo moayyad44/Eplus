@@ -57,15 +57,15 @@ function Runs() {
 interface SlipItem { id: string; kind: string; sourceType: string; sourceId: string; date: string; minutes: number; days: string; amount: string; state: string; note: string | null; waived: boolean; waiveReason: string | null }
 interface Slip {
   id: string; userId: string; user: string; jobTitle: string | null; payType: 'MONTHLY' | 'HOURLY'; hours: string; hourlyRate: string; basic: string; allowances: string; commission: string; bonus: string; overtime: string;
-  absenceDays: string; lateMinutes: number; absenceDeduction: string; lateDeduction: string; earlyDeduction: string; deductions: string; advance: string; net: string; notes: string | null;
+  absenceDays: string; lateMinutes: number; absenceDeduction: string; lateDeduction: string; earlyDeduction: string; deductions: string; socialSecurity: string; ssEmployer: string; fixedDeductions: string; advance: string; net: string; notes: string | null;
   workDays: number; leaveDays: string; lateCount: number; earlyMinutes: number; overtimeMinutes: number; reviewDays: number; pendingAdjust: { values: Record<string, number>; byName: string; at: string } | null; items: SlipItem[];
 }
 interface Run extends RunRow { slips: Slip[]; entries: { id: string; number: string; sourceKey: string; status: string }[] }
 const EDIT = ['allowances', 'commission', 'bonus', 'deductions', 'advance'] as const;
 const ADD = ['basic', 'allowances', 'commission', 'bonus', 'overtime'] as const;
-const SUB = ['absenceDeduction', 'lateDeduction', 'earlyDeduction', 'deductions', 'advance'] as const;
+const SUB = ['absenceDeduction', 'lateDeduction', 'earlyDeduction', 'socialSecurity', 'fixedDeductions', 'deductions', 'advance'] as const;
 const fLabel = (t: (k: string) => string, k: string) => (k === 'lateDeduction' || k === 'earlyDeduction' ? t(`pol.pay.f.${k}`) : t(`ao.pay.f.${k}`));
-const ITEM_TONE: Record<string, 'success' | 'danger' | 'warning' | 'neutral' | 'primary'> = { DEDUCTED: 'danger', PAID: 'success', EXEMPT: 'primary', EXCUSED: 'primary', PENDING: 'warning', REJECTED: 'neutral', OFF: 'neutral', BELOW_MIN: 'neutral', NOT_ELIGIBLE: 'neutral', HOURLY: 'neutral' };
+const ITEM_TONE: Record<string, 'success' | 'danger' | 'warning' | 'neutral' | 'primary'> = { DEDUCTED: 'danger', PAID: 'success', EXEMPT: 'primary', EXCUSED: 'primary', PENDING: 'warning', REJECTED: 'neutral', OFF: 'neutral', BELOW_MIN: 'neutral', NOT_ELIGIBLE: 'neutral', HOURLY: 'neutral', EMPLOYER: 'neutral' };
 
 export function PayrollRun() {
   const { t } = useTranslation();
@@ -222,7 +222,7 @@ function Payslip({ run, slip, onBack }: { run: Run; slip: Slip; onBack: () => vo
         <p className="mb-4 text-sm">{t('ao.pay.employee')}: <b>{slip.user}</b>{slip.jobTitle && ` — ${slip.jobTitle}`}{slip.payType === 'HOURLY' && <span className="block text-xs text-ink-muted">{t('ao.pay.hoursLine', { h: Number(slip.hours), r: amt0(slip.hourlyRate) })}</span>}</p>
         <div className="grid grid-cols-2 gap-6 text-sm">
           <div><p className="mb-2 font-bold text-success-700">{t('ao.pay.earnings')}</p>{add.map((k) => Number(slip[k]) > 0 && <p key={k} className="flex justify-between border-b border-dotted border-line py-1"><span>{t(`ao.pay.f.${k}`)}</span><Money v={slip[k]} /></p>)}</div>
-          <div><p className="mb-2 font-bold text-danger-700">{t('ao.pay.deductionsTitle')}</p>{sub.map((k) => Number(slip[k]) > 0 && <p key={k} className="flex justify-between border-b border-dotted border-line py-1"><span>{fLabel(t, k)}</span><Money v={slip[k]} /></p>)}{Number(slip.absenceDays) > 0 && <p className="text-xs text-ink-muted">{t('ao.pay.absent', { n: Number(slip.absenceDays) })}</p>}</div>
+          <div><p className="mb-2 font-bold text-danger-700">{t('ao.pay.deductionsTitle')}</p>{sub.map((k) => Number(slip[k]) > 0 && <p key={k} className="flex justify-between border-b border-dotted border-line py-1"><span>{fLabel(t, k)}</span><Money v={slip[k]} /></p>)}{Number(slip.absenceDays) > 0 && <p className="text-xs text-ink-muted">{t('ao.pay.absent', { n: Number(slip.absenceDays) })}</p>}{Number(slip.ssEmployer) > 0 && <p className="mt-1 text-xs text-ink-muted">{t('ao.pay.ssEmployerNote')}: <Money v={slip.ssEmployer} /></p>}</div>
         </div>
         <p className="mt-4 text-xs text-ink-soft">{t('pol.pay.workDays')} {slip.workDays} · {t('pol.pay.absenceDays')} {Number(slip.absenceDays)} · {t('pol.pay.leaveDays')} {Number(slip.leaveDays)} · {t('pol.pay.lateCount')} {slip.lateCount} · {t('pol.pay.lateMinutes')} {slip.lateMinutes} · {t('pol.pay.earlyMinutes')} {slip.earlyMinutes} · {t('pol.pay.overtimeHours')} {Math.round(slip.overtimeMinutes / 6) / 10}</p>
         {slip.items.some((i) => Number(i.amount) > 0) && <div className="mt-3"><ItemsTable items={slip.items.filter((i) => Number(i.amount) > 0)} /></div>}
@@ -233,7 +233,7 @@ function Payslip({ run, slip, onBack }: { run: Run; slip: Slip; onBack: () => vo
   );
 }
 
-interface Prof { user: { id: string; fullName: string; staffType: string | null; role: { name: string } }; profile: { jobTitle: string | null; payType: 'MONTHLY' | 'HOURLY'; basic: string; hourlyRate: string; allowances: { name: string; amount: number }[]; paymentMethod: string; treasuryId: string | null; isActive: boolean; policy?: EmpPolicy } | null; accountId: string | null }
+interface Prof { user: { id: string; fullName: string; staffType: string | null; role: { name: string } }; profile: { jobTitle: string | null; payType: 'MONTHLY' | 'HOURLY'; basic: string; hourlyRate: string; allowances: { name: string; amount: number }[]; socialSecurity?: boolean; fixedDeductions?: { name: string; amount: number; accountId: string }[]; paymentMethod: string; treasuryId: string | null; isActive: boolean; policy?: EmpPolicy } | null; accountId: string | null }
 function Profiles() {
   const { t } = useTranslation();
   const { can } = useAuth();
@@ -270,11 +270,13 @@ function ProfileForm({ p, onClose }: { p: Prof; onClose: () => void }) {
   const [acc, setAcc] = useState(p.accountId ?? '');
   const [v, setV] = useState({ jobTitle: p.profile?.jobTitle ?? '', payType: p.profile?.payType ?? 'MONTHLY', basic: p.profile ? String(Number(p.profile.basic)) : '', hourlyRate: p.profile ? String(Number(p.profile.hourlyRate)) : '', paymentMethod: p.profile?.paymentMethod ?? 'TRANSFER', treasuryId: p.profile?.treasuryId ?? '', isActive: p.profile?.isActive ?? true });
   const [al, setAl] = useState<{ name: string; amount: string }[]>((p.profile?.allowances ?? []).map((a) => ({ name: a.name, amount: String(a.amount) })));
+  const [ss, setSs] = useState(p.profile?.socialSecurity ?? false);
+  const [fx, setFx] = useState<{ name: string; amount: string; accountId: string }[]>((p.profile?.fixedDeductions ?? []).map((f) => ({ name: f.name, amount: String(f.amount), accountId: f.accountId })));
   const general = useAttendancePolicy().data;
   // A new profile starts with the pay type chosen in Settings → الدوام والرواتب.
   useEffect(() => { if (!p.profile && general) setV((x) => ({ ...x, payType: general.payroll.defaultPayType })); }, [general, p.profile]);
   const [pol, setPol] = useState<EmpPolicy>(p.profile?.policy ?? {});
-  const save = useApiMutation(() => api.put(`/accounting/payroll/profiles/${p.user.id}`, { ...v, jobTitle: v.jobTitle || null, basic: Number(v.basic || 0), hourlyRate: Number(v.hourlyRate || 0), treasuryId: v.treasuryId || null, allowances: al.filter((a) => a.name).map((a) => ({ name: a.name, amount: Number(a.amount || 0) })), policy: Object.fromEntries(Object.entries(pol).filter(([, x]) => x !== undefined && x !== '')), ...(canAcc && { accountId: acc || null }) }), { invalidate: [['acc']], onSuccess: onClose });
+  const save = useApiMutation(() => api.put(`/accounting/payroll/profiles/${p.user.id}`, { ...v, jobTitle: v.jobTitle || null, basic: Number(v.basic || 0), hourlyRate: Number(v.hourlyRate || 0), treasuryId: v.treasuryId || null, allowances: al.filter((a) => a.name).map((a) => ({ name: a.name, amount: Number(a.amount || 0) })), socialSecurity: v.payType === 'MONTHLY' && ss, fixedDeductions: fx.filter((f) => f.name || f.amount).map((f) => ({ name: f.name, amount: Number(f.amount || 0), accountId: f.accountId })), policy: Object.fromEntries(Object.entries(pol).filter(([, x]) => x !== undefined && x !== '')), ...(canAcc && { accountId: acc || null }) }), { invalidate: [['acc']], onSuccess: onClose });
   return (
     <Dialog open onClose={onClose} title={p.user.fullName} footer={<><Button variant="outline" onClick={onClose}>{t('common.cancel')}</Button><Button loading={save.isPending} onClick={() => save.mutate(undefined)}>{t('common.save')}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -288,11 +290,30 @@ function ProfileForm({ p, onClose }: { p: Prof; onClose: () => void }) {
         <Field label={t('ao.method')}><Select value={v.paymentMethod} onChange={(e) => setV({ ...v, paymentMethod: e.target.value })}>{['TRANSFER', 'CASH', 'CHEQUE'].map((m) => <option key={m} value={m}>{t(`ao.methods.${m}`)}</option>)}</Select></Field>
         <Field label={t('ao.pay.payFrom')}><TreasurySelect value={v.treasuryId} onChange={(x) => setV({ ...v, treasuryId: x })} /></Field>
         {canAcc && <Field label={t('ao.pay.empAccount')} hint={t('ao.pay.empAccountHint')} className="sm:col-span-2"><AccountPicker value={acc} onChange={setAcc} types={['ASSET']} placeholder={t('ao.pay.empAccountGeneral')} /></Field>}
-        {canAcc && <Field label={t('ao.pay.empAccount')} hint={t('ao.pay.empAccountHint')} className="sm:col-span-2"><AccountPicker value={acc} onChange={setAcc} types={['ASSET']} placeholder={t('ao.pay.empAccountGeneral')} /></Field>}
       </div>
       <p className="mt-3 text-sm font-semibold">{t('ao.pay.f.allowances')}</p>
       {al.map((a, i) => <div key={i} className="mt-1 flex gap-2"><Input placeholder={t('ao.pay.allowanceName')} value={a.name} onChange={(e) => setAl(al.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} /><Input type="number" dir="ltr" className="w-32" value={a.amount} onChange={(e) => setAl(al.map((x, j) => j === i ? { ...x, amount: e.target.value } : x))} /></div>)}
       <Button size="sm" variant="ghost" className="mt-1" onClick={() => setAl([...al, { name: '', amount: '' }])}>+ {t('ao.pay.addAllowance')}</Button>
+      {v.payType === 'MONTHLY' && (
+        <div className="mt-3 rounded-xl border border-line p-3">
+          <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={ss} onChange={(e) => setSs(e.target.checked)} />{t('ao.pay.ss')}</label>
+          {ss && general && (() => {
+            const b = Number(v.basic || 0);
+            return <p className="mt-1 text-xs text-ink-soft">{t('ao.pay.ssCalc', { e: general.payroll.ssEmployeeRate, ea: amt0(b * general.payroll.ssEmployeeRate / 100), c: general.payroll.ssEmployerRate, ca: amt0(b * general.payroll.ssEmployerRate / 100) })}</p>;
+          })()}
+        </div>
+      )}
+      <p className="mt-3 text-sm font-semibold">{t('ao.pay.fixedTitle')}</p>
+      <p className="text-xs text-ink-muted">{t('ao.pay.fixedHint')}</p>
+      {fx.map((f, i) => (
+        <div key={i} className="mt-1 grid gap-2 sm:grid-cols-[1fr_7rem_1.3fr_auto]">
+          <Input placeholder={t('ao.pay.fixedName')} value={f.name} onChange={(e) => setFx(fx.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
+          <Input type="number" step="0.001" dir="ltr" placeholder={t('acc.f.amount')} value={f.amount} onChange={(e) => setFx(fx.map((x, j) => j === i ? { ...x, amount: e.target.value } : x))} />
+          <AccountPicker value={f.accountId} onChange={(a) => setFx(fx.map((x, j) => j === i ? { ...x, accountId: a } : x))} types={['LIABILITY', 'ASSET']} placeholder={t('ao.pay.fixedAccount')} />
+          <Button size="sm" variant="ghost" onClick={() => setFx(fx.filter((_, j) => j !== i))}>✕</Button>
+        </div>
+      ))}
+      <Button size="sm" variant="ghost" className="mt-1" onClick={() => setFx([...fx, { name: '', amount: '', accountId: '' }])}>+ {t('ao.pay.addFixed')}</Button>
       <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={v.isActive} onChange={(e) => setV({ ...v, isActive: e.target.checked })} />{t('ao.pay.inPayroll')}</label>
       <EmpPolicyForm value={pol} onChange={setPol} general={general} />
       <p className="mt-2 text-xs text-ink-muted">{t('ao.pay.ecoinNote')}</p>

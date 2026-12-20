@@ -138,6 +138,9 @@ export const settingSchemas = {
       autoAllowances: z.boolean().default(true),
       adjustmentsNeedApproval: z.boolean().default(false),
       lockOnApproval: z.boolean().default(true),
+      /** Social security rates (% of the basic salary): the employee's share deducted, the clinic's share added. */
+      ssEmployeeRate: z.number().min(0).max(50).default(7.5),
+      ssEmployerRate: z.number().min(0).max(50).default(14.25),
     }).default({}),
     leaves: z.object({
       needsApproval: z.boolean().default(true),

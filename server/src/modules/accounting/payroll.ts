@@ -26,6 +26,7 @@ export const payrollRouter = Router();
 const month = z.string().regex(/^\d{4}-\d{2}$/, 'الشهر بصيغة YYYY-MM');
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const allowances = z.array(z.object({ name: z.string().trim().min(1).max(60), amount: z.coerce.number().min(0).max(100000) })).max(20);
+const fixedDeductions = z.array(z.object({ name: z.string().trim().min(1, 'اكتب اسم الخصم').max(60), amount: z.coerce.number().min(0).max(100000), accountId: z.string().uuid('اختر حساب الخصم') })).max(20);
 
 payrollRouter.get('/payroll/profiles', requireAnyPerm('accounting.payroll.view', 'accounting.payroll.manage'), ah(async (_req, res) => {
   const [users, profiles, cfg] = await Promise.all([
@@ -37,11 +38,15 @@ payrollRouter.get('/payroll/profiles', requireAnyPerm('accounting.payroll.view',
 }));
 
 payrollRouter.put('/payroll/profiles/:userId', requirePerm('accounting.payroll.manage'), ah(async (req, res) => {
-  const b = parse(z.object({ jobTitle: nullableStr(100), payType: z.enum(['MONTHLY', 'HOURLY']).default('MONTHLY'), basic: z.coerce.number().min(0).max(1_000_000).default(0), hourlyRate: z.coerce.number().min(0).max(10_000).default(0), allowances: allowances.default([]), paymentMethod: z.enum(['CASH', 'TRANSFER', 'CHEQUE']).default('TRANSFER'), treasuryId: z.string().uuid().nullable().optional(), isActive: z.boolean().default(true), policy: empPolicySchema.optional(), accountId: z.string().uuid().nullable().optional() }), req.body);
+  const b = parse(z.object({ jobTitle: nullableStr(100), payType: z.enum(['MONTHLY', 'HOURLY']).default('MONTHLY'), basic: z.coerce.number().min(0).max(1_000_000).default(0), hourlyRate: z.coerce.number().min(0).max(10_000).default(0), allowances: allowances.default([]), socialSecurity: z.boolean().default(false), fixedDeductions: fixedDeductions.default([]), paymentMethod: z.enum(['CASH', 'TRANSFER', 'CHEQUE']).default('TRANSFER'), treasuryId: z.string().uuid().nullable().optional(), isActive: z.boolean().default(true), policy: empPolicySchema.optional(), accountId: z.string().uuid().nullable().optional() }), req.body);
   const u = await prisma.user.findUnique({ where: { id: req.params.userId } });
   if (!u) throw notFound('الموظف غير موجود');
   const before = await prisma.salaryProfile.findUnique({ where: { userId: u.id } });
   if (b.isActive && b.payType === 'HOURLY' && !b.hourlyRate) throw badRequest('أدخل أجر الساعة');
+  if (b.payType === 'HOURLY' && b.socialSecurity) throw badRequest('الضمان الاجتماعي للرواتب الشهرية فقط');
+  // Each fixed deduction is credited to its own account: an active posting account (not a group).
+  const accIds = [...new Set(b.fixedDeductions.map((f) => f.accountId))];
+  if (accIds.length && (await prisma.account.count({ where: { id: { in: accIds }, isActive: true, isGroup: false } })) !== accIds.length) throw badRequest('حساب أحد الخصومات الثابتة غير صالح (اختر حساباً فرعياً فعالاً)');
   const { accountId, ...rest } = b;
   const data = { ...rest, basic: b.payType === 'HOURLY' ? 0 : r3(b.basic), hourlyRate: b.payType === 'HOURLY' ? r3(b.hourlyRate) : 0 };
   const p = await prisma.$transaction(async (tx) => {

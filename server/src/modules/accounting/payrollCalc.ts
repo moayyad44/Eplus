@@ -15,7 +15,7 @@ import { shiftWindow } from '../staff/attendance';
  *  - Overtime = time after the scheduled end (capped at the next shift). Paid only when the policy is on, the employee
  *    is eligible, it reaches the minimum and (when required) a manager approved it; otherwise it is kept for follow-up.
  */
-export interface Item { kind: string; sourceType: string; sourceId: string; date: Date; minutes: number; days: number; amount: Prisma.Decimal; state: string; note?: string | null }
+export interface Item { kind: string; sourceType: string; sourceId: string; date: Date; minutes: number; days: number; amount: Prisma.Decimal; state: string; note?: string | null; accountId?: string | null }
 
 const BLOCK = { MINUTE: 1, Q15: 15, Q30: 30, HOUR: 60 } as const;
 const roundUp = (m: number, block: number) => (m <= 0 ? 0 : Math.ceil(m / block) * block);
@@ -137,6 +137,16 @@ export async function calculate(tx: Tx, profile: SalaryProfile, from: Date, to: 
     items.push({ kind: 'OVERTIME_MANUAL', sourceType: 'overtime', sourceId: m.id, date: m.date, minutes: m.minutes, days: 0, amount: state === 'PAID' ? otRate(m.date).mul(m.minutes).div(60) : zero, state, note: m.reason });
   }
 
+  // Social security on the basic salary (monthly salaries only) and the fixed monthly deductions, from the profile.
+  if (!hourly && profile.socialSecurity) {
+    const base = D(profile.basic);
+    items.push({ kind: 'SS', sourceType: 'profile', sourceId: 'ss', date: from, minutes: 0, days: 0, amount: base.mul(p.payroll.ssEmployeeRate).div(100), state: 'DEDUCTED', note: `حصة الموظف ${p.payroll.ssEmployeeRate}% من الراتب الأساسي ${r3(base)}` });
+    items.push({ kind: 'SS_EMPLOYER', sourceType: 'profile', sourceId: 'ss-employer', date: from, minutes: 0, days: 0, amount: base.mul(p.payroll.ssEmployerRate).div(100), state: 'EMPLOYER', note: `حصة المنشأة ${p.payroll.ssEmployerRate}% (على العيادة، لا تُخصم من الراتب)` });
+  }
+  (profile.fixedDeductions as { name: string; amount: number; accountId: string }[] ?? []).forEach((f, i) => {
+    if (f.amount > 0) items.push({ kind: 'FIXED', sourceType: 'profile', sourceId: `fixed:${i}`, date: from, minutes: 0, days: 0, amount: D(f.amount), state: 'DEDUCTED', note: f.name, accountId: f.accountId });
+  });
+
   for (const i of items) i.amount = r3(i.amount);
   const hours = hourly ? D(regularMinutes).div(60).toDecimalPlaces(2) : D(0);
   return {
@@ -159,10 +169,13 @@ export function totals(items: { kind: string; amount: Prisma.Decimal.Value; minu
     lateDeduction: sum(['LATE']),
     earlyDeduction: sum(['EARLY']),
     overtime: sum(['OVERTIME', 'OVERTIME_MANUAL']),
+    socialSecurity: sum(['SS']),
+    ssEmployer: sum(['SS_EMPLOYER']),
+    fixedDeductions: sum(['FIXED']),
     overtimeMinutes: items.filter((i) => (i.kind === 'OVERTIME' || i.kind === 'OVERTIME_MANUAL') && i.state === 'PAID' && !i.waived).reduce((t, i) => t + i.minutes, 0),
   };
 }
 
 type Money = Prisma.Decimal.Value;
-export const netOf = (s: { basic: Money; allowances: Money; commission: Money; bonus: Money; overtime: Money; absenceDeduction: Money; lateDeduction: Money; earlyDeduction: Money; deductions: Money; advance: Money }) =>
-  r3(D(s.basic).add(s.allowances).add(s.commission).add(s.bonus).add(s.overtime).sub(s.absenceDeduction).sub(s.lateDeduction).sub(s.earlyDeduction).sub(s.deductions).sub(s.advance));
+export const netOf = (s: { basic: Money; allowances: Money; commission: Money; bonus: Money; overtime: Money; absenceDeduction: Money; lateDeduction: Money; earlyDeduction: Money; deductions: Money; advance: Money; socialSecurity?: Money; fixedDeductions?: Money }) =>
+  r3(D(s.basic).add(s.allowances).add(s.commission).add(s.bonus).add(s.overtime).sub(s.absenceDeduction).sub(s.lateDeduction).sub(s.earlyDeduction).sub(s.deductions).sub(s.socialSecurity ?? 0).sub(s.fixedDeductions ?? 0).sub(s.advance));

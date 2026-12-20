@@ -2974,6 +2974,11 @@ model SalaryProfile {
   payType       String   @default("MONTHLY")
   hourlyRate    Decimal  @default(0) @db.Decimal(12, 3)
   allowances    Json     @default("[]")
+  /// Social security: the employee's share is deducted from the basic salary every month and the clinic's share is
+  /// recorded with it (rates in the payroll settings). Monthly salaries only.
+  socialSecurity  Boolean @default(false)
+  /// Fixed monthly deductions ([{ name, amount, accountId }]): each is credited to its own account.
+  fixedDeductions Json    @default("[]")
   paymentMethod String   @default("TRANSFER")
   treasuryId    String?
   isActive      Boolean  @default(true)
@@ -3025,6 +3030,11 @@ model Payslip {
   lateMinutes      Int     @default(0)
   absenceDeduction Decimal @default(0) @db.Decimal(12, 3)
   deductions       Decimal @default(0) @db.Decimal(12, 3)
+  /// Employee's social security share (deducted), the clinic's share (not deducted: an expense of the clinic) and the
+  /// fixed monthly deductions, from the slip's lines (waived lines left out).
+  socialSecurity   Decimal @default(0) @db.Decimal(12, 3)
+  ssEmployer       Decimal @default(0) @db.Decimal(12, 3)
+  fixedDeductions  Decimal @default(0) @db.Decimal(12, 3)
   advance          Decimal @default(0) @db.Decimal(12, 3)
   net              Decimal @default(0) @db.Decimal(12, 3)
   notes            String?
@@ -3064,6 +3074,8 @@ model PayslipItem {
   note        String?
   waived      Boolean  @default(false)
   waiveReason String?
+  /// Account a fixed deduction is credited to.
+  accountId   String?
 
   slip Payslip @relation(fields: [slipId], references: [id], onDelete: Cascade)
 

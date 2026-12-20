@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import type { Db } from '../../lib/prisma';
 import { D, r3 } from '../../lib/money';
 import { dateOnlyStr } from '../../lib/dates';
@@ -92,9 +93,13 @@ export async function planDoc(db: Db, kind: DocKind, id: string, m: Mapping): Pr
       return { do: 'post', date: dateOnlyStr(a.date), type: 'PAYROLL', description: `سلفة ${a.number} — ${u?.fullName ?? ''}`, reference: a.number, lines: [L(m.employee(a.userId) ?? m.role('EMPLOYEE_ADVANCES'), a.amount, 0, party), L(await tAcc(a.treasuryId), 0, a.amount)] };
     }
     case 'payroll': {
-      const r = await db.payrollRun.findUnique({ where: { id }, include: { slips: true } });
+      const r = await db.payrollRun.findUnique({ where: { id }, include: { slips: { include: { items: { where: { kind: 'FIXED', waived: false } } } } } });
       if (!r || r.status === 'DRAFT') return { do: 'undo', why: 'كشف رواتب غير معتمد' };
-      const sum = (k: 'basic' | 'allowances' | 'commission' | 'bonus' | 'overtime' | 'absenceDeduction' | 'lateDeduction' | 'earlyDeduction' | 'deductions' | 'advance' | 'net') => r.slips.reduce((t, s) => t.add(s[k]), D(0));
+      const sum = (k: 'basic' | 'allowances' | 'commission' | 'bonus' | 'overtime' | 'absenceDeduction' | 'lateDeduction' | 'earlyDeduction' | 'deductions' | 'advance' | 'net' | 'socialSecurity' | 'ssEmployer') => r.slips.reduce((t, s) => t.add(s[k]), D(0));
+      // Social security (both shares) is owed to the Social Security Corporation; each fixed deduction goes to its account.
+      const ss = sum('socialSecurity'), ssEmployer = sum('ssEmployer');
+      const fixed = new Map<string, Prisma.Decimal>();
+      for (const s of r.slips) for (const i of s.items) if (i.accountId) fixed.set(i.accountId, (fixed.get(i.accountId) ?? D(0)).add(i.amount));
       // Salaries expense = what the staff earned after attendance deductions (lateness, early leave, absence, unpaid leave).
       const expense = sum('basic').add(sum('allowances')).add(sum('commission')).add(sum('bonus')).add(sum('overtime')).sub(sum('absenceDeduction')).sub(sum('lateDeduction')).sub(sum('earlyDeduction')).sub(sum('deductions'));
       // An employee with an own account gets the whole salary credited to it (the advance already sits there as a debit,
@@ -109,6 +114,9 @@ export async function planDoc(db: Db, kind: DocKind, id: string, m: Mapping): Pr
           L(m.role('SALARIES'), expense, 0),
           ...own.map((s) => L(m.employee(s.userId)!, 0, D(s.net).add(s.advance), { description: `راتب شهر ${r.month}${D(s.advance).gt(0) ? ` (منه استرداد سلف ${r3(D(s.advance))})` : ''}`, ...empParty(s.userId, names) })),
           L(m.role('SALARIES_PAYABLE'), 0, restSum('net')), L(m.role('EMPLOYEE_ADVANCES'), 0, restSum('advance'), { description: 'استرداد سلف' }),
+          L(m.role('SS_EXPENSE'), ssEmployer, 0, { description: 'حصة المنشأة من الضمان الاجتماعي' }),
+          L(m.role('SS_PAYABLE'), 0, ss.add(ssEmployer), { description: `ضمان اجتماعي: حصة الموظفين ${r3(ss)} + حصة المنشأة ${r3(ssEmployer)}` }),
+          ...[...fixed].map(([acc, amt]) => L(acc, 0, amt, { description: 'خصومات ثابتة من الرواتب' })),
         ]),
       };
     }

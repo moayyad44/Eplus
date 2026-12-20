@@ -61,7 +61,7 @@ export default {
         COUNT_DIFFERENCES: 'فروقات الجرد والإدخالات', BAD_DEBTS: 'الديون المشطوبة (التأمين)', EXP_OTHER: 'مصروفات أخرى', OPENING_BALANCES: 'حساب الأرصدة الافتتاحية',
         CHEQUES_ON_HAND: 'شيكات برسم التحصيل (بالصندوق)', CHEQUES_UNDER_COLLECTION: 'شيكات مودعة قيد التحصيل', CHEQUES_ISSUED: 'شيكات صادرة مؤجلة الدفع',
         AR_OTHER: 'ذمم مدينة أخرى (شيكات راجعة وغيرها)', BANK_CHARGES: 'عمولات ومصاريف بنكية', VISA_FEES: 'عمولات الفيزا',
-        SALARIES: 'مصروف الرواتب والأجور', SALARIES_PAYABLE: 'رواتب مستحقة الدفع', EMPLOYEE_ADVANCES: 'سلف الموظفين',
+        SALARIES: 'مصروف الرواتب والأجور', SALARIES_PAYABLE: 'رواتب مستحقة الدفع', EMPLOYEE_ADVANCES: 'سلف الموظفين', SS_PAYABLE: 'أمانات الضمان الاجتماعي (حصة الموظف والمنشأة)', SS_EXPENSE: 'مصروف الضمان الاجتماعي (حصة المنشأة)',
         DEPRECIATION: 'مصروف الإهلاك', ACCUM_DEPRECIATION: 'مجمع الإهلاك', GAIN_ON_DISPOSAL: 'أرباح بيع الأصول', LOSS_ON_DISPOSAL: 'خسائر بيع واستبعاد الأصول',
         RETAINED_EARNINGS: 'الأرباح المحتجزة (إقفال السنة)',
         EXP_LAB_COST: 'تكلفة تحاليل المختبر الخارجي (عند إرسال العينة)', AP_LAB: 'ذمم المختبر الخارجي (المستحق للمختبر)',

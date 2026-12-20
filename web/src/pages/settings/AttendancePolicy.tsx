@@ -13,7 +13,7 @@ export interface AttendancePolicy {
   late: { deduct: boolean; rounding: 'MINUTE' | 'Q15' | 'Q30' | 'HOUR'; method: 'HOUR_VALUE' | 'FIXED' | 'PERCENT'; fixedAmount: number; percent: number; mode: 'AUTO' | 'APPROVAL'; allowExemption: boolean; allowExcuse: boolean };
   early: { deduct: boolean };
   overtime: { enabled: boolean; requireCheckout: boolean; minMinutes: number; method: 'HOUR_VALUE' | 'MULTIPLIER' | 'FIXED'; multiplier: number; fixedRate: number; holidayEnabled: boolean; holidayMultiplier: number; holidayWeekdays: number[]; holidays: string[]; needsApproval: boolean };
-  payroll: { defaultPayType: 'MONTHLY' | 'HOURLY'; dayDivisor: number; dailyHours: number; absenceAffects: boolean; autoAllowances: boolean; adjustmentsNeedApproval: boolean; lockOnApproval: boolean };
+  payroll: { defaultPayType: 'MONTHLY' | 'HOURLY'; dayDivisor: number; dailyHours: number; absenceAffects: boolean; autoAllowances: boolean; adjustmentsNeedApproval: boolean; lockOnApproval: boolean; ssEmployeeRate: number; ssEmployerRate: number };
   leaves: { needsApproval: boolean; pay: Record<'ANNUAL' | 'SICK' | 'UNPAID' | 'EMERGENCY' | 'OTHER', Effect>; excusedAbsence: Effect; unexcusedAbsence: Effect; annualDays: number; sickDays: number };
 }
 
@@ -129,6 +129,10 @@ export function AttendancePolicyCard() {
         <Switch checked={v.payroll.autoAllowances} disabled={dis} onChange={(autoAllowances) => set('payroll', { autoAllowances })} label={s('autoAllowances')} hint={s('autoAllowancesHint')} />
         <Switch checked={v.payroll.adjustmentsNeedApproval} disabled={dis} onChange={(adjustmentsNeedApproval) => set('payroll', { adjustmentsNeedApproval })} label={s('adjustmentsNeedApproval')} hint={s('adjustmentsHint')} />
         <Switch checked={v.payroll.lockOnApproval} disabled={dis} onChange={(lockOnApproval) => set('payroll', { lockOnApproval })} label={s('lockOnApproval')} hint={s('lockHint')} />
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label={s('ssEmployeeRate')} hint={s('ssHint')}><Input type="number" min={0} max={50} step="0.01" dir="ltr" disabled={dis} value={v.payroll.ssEmployeeRate} onChange={(e) => set('payroll', { ssEmployeeRate: num(e.target.value) })} /></Field>
+          <Field label={s('ssEmployerRate')}><Input type="number" min={0} max={50} step="0.01" dir="ltr" disabled={dis} value={v.payroll.ssEmployerRate} onChange={(e) => set('payroll', { ssEmployerRate: num(e.target.value) })} /></Field>
+        </div>
       </Section>
 
       <Section title={s('leavesTitle')} hint={s('leavesHint')}>
