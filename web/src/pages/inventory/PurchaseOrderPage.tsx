@@ -8,7 +8,7 @@ import { api, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApiMutation } from '@/lib/hooks';
 import { useSuppliersLookup } from '@/lib/catalogs';
-import { fmtDate, money, num, qty, unitMoney } from '@/lib/format';
+import { fmtDate, money, num, qty, unitMoney, ymd } from '@/lib/format';
 import { Button, Card, Dialog, ErrorState, Field, IconButton, Input, PageHeader, PageLoader, Select, Textarea, useConfirm } from '@/components/ui';
 import { WarehouseSelect, useDefaultWarehouseId } from './shared';
 import { StatusBadge } from '@/components/shared/StatusBadge';
@@ -28,6 +28,7 @@ export default function PurchaseOrderPage() {
   const suppliers = useSuppliersLookup();
   const q = useQuery({ queryKey: ['purchases', id], queryFn: () => api.get<PO>(`/purchases/${id}`), enabled: !isNew });
   const [supplierId, setSupplierId] = useState(params.get('supplierId') ?? '');
+  const [orderDate, setOrderDate] = useState(ymd());
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
   const [search, setSearch] = useState('');
@@ -37,13 +38,14 @@ export default function PurchaseOrderPage() {
   useEffect(() => {
     if (q.data) {
       setSupplierId(q.data.supplier.id);
+      setOrderDate(ymd(new Date(q.data.orderDate)));
       setNotes(q.data.notes ?? '');
       setLines(q.data.items.map((i) => ({ itemId: i.itemId, name: i.item.name, quantity: String(num(i.quantity)), unitCost: String(num(i.unitCost)), batchNumber: i.batchNumber ?? '', expiryDate: i.expiryDate?.slice(0, 10) ?? '' })));
     }
   }, [initKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const editable = can('suppliers.manage') && (isNew || ['DRAFT', 'ORDERED'].includes(q.data?.status ?? ''));
   const save = useApiMutation(() => {
-    const body = { supplierId, notes: notes || null, items: lines.map((l) => ({ itemId: l.itemId, quantity: Number(l.quantity), unitCost: Number(l.unitCost), batchNumber: l.batchNumber || null, expiryDate: l.expiryDate || null })) };
+    const body = { supplierId, orderDate: orderDate || null, notes: notes || null, items: lines.map((l) => ({ itemId: l.itemId, quantity: Number(l.quantity), unitCost: Number(l.unitCost), batchNumber: l.batchNumber || null, expiryDate: l.expiryDate || null })) };
     return isNew ? api.post<{ id: string }>('/purchases', body) : api.put<{ id: string }>(`/purchases/${id}`, body);
   }, { invalidate: [['purchases'], ['suppliers']], onSuccess: (r) => isNew && nav(`/purchases/${r.id}`, { replace: true }) });
   const status = useApiMutation((s: string) => api.post(`/purchases/${id}/status`, { status: s, ...(s === 'RECEIVED' && { warehouseId: receiving || defaultWh || null }) }), { invalidate: [['purchases'], ['suppliers'], ['inventory']], success: false, onSuccess: (_r, s) => { setReceiving(null); toast.success(s === 'RECEIVED' ? t('suppliers.received') : t('common.done')); } });
@@ -78,9 +80,12 @@ export default function PurchaseOrderPage() {
         )}
       />
       <Card>
-        <div className="mb-4 grid gap-3 sm:grid-cols-2">
+        <div className="mb-4 grid gap-3 sm:grid-cols-[2fr_1fr_2fr]">
           <Field label={t('common.supplier')} required error={save.fieldErrors.supplierId}>
             <Select value={supplierId} disabled={!editable} onChange={(e) => setSupplierId(e.target.value)} placeholder={t('common.select')}>{suppliers.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
+          </Field>
+          <Field label={t('suppliers.orderDate')} error={save.fieldErrors.orderDate}>
+            <Input type="date" disabled={!editable} value={orderDate} onChange={(e) => setOrderDate(e.target.value)} />
           </Field>
           {editable && (
             <Field label={t('suppliers.addLine')}>
