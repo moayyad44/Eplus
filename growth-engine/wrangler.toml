@@ -1,0 +1,21 @@
+# EmergencyPlus AI Growth engine — runs on YOUR Cloudflare account (free plan is enough to start).
+# Deploy with deploy-engine.bat (it creates the database and the sync secret). No key is ever written in this file.
+name = "eplus-growth-engine"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "eplus-growth"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Every 15 minutes: delete old finished conversations (privacy) and acknowledged sync events.
+[triggers]
+crons = ["*/15 * * * *"]
+
+[vars]
+# Seconds to wait for more messages before answering (people often send several short messages).
+DEBOUNCE_MS = "2500"
