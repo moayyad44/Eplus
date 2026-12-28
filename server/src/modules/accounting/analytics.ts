@@ -12,7 +12,7 @@ import { getSetting } from '../../lib/settings';
 import { D } from '../../lib/money';
 import { addDays, dateOnlyStr, ymd } from '../../lib/dates';
 import { dayOf } from './journal';
-import { postDoc } from './link';
+import { loadMapping, postDoc } from './link';
 import { accountBalances } from './ledger';
 import { addSheet } from './xlsx';
 
@@ -137,7 +137,8 @@ analyticsRouter.get('/dashboard', requirePerm('accounting.access'), ah(async (_r
   const rowsD = await accountBalances(dayOf(t), dayOf(t));
   const rowsM = await accountBalances(dayOf(ms), dayOf(t));
   const k = (rows: typeof rowsY, key: string) => rows.find((r) => r.systemKey === key);
-  const pl = (rows: typeof rowsY, type: string) => { const r = rows.find((x) => x.type === type && x.level === 0); return r ? (type === 'REVENUE' ? r.credit - r.debit : r.debit - r.credit) : 0; };
+  // Every top-level revenue / expense account counts (a chart may have more than one root of each type).
+  const pl = (rows: typeof rowsY, type: string) => Number(rows.filter((x) => x.type === type && x.level === 0).reduce((t, r) => t + (type === 'REVENUE' ? r.credit - r.debit : r.debit - r.credit), 0).toFixed(3));
   const monthly = await prisma.$queryRaw<{ m: string; type: string; v: Prisma.Decimal }[]>`
     SELECT to_char(e.date, 'YYYY-MM') m, a.type::text type, SUM(l.credit - l.debit) v FROM acc_journal_lines l JOIN acc_journal_entries e ON e.id = l."entryId" JOIN acc_accounts a ON a.id = l."accountId"
     WHERE e.status = 'POSTED' AND a.type IN ('REVENUE','EXPENSE') AND e.date >= ${dayOf(`${Number(y) - 1}-${t.slice(5, 7)}-01`)} AND e.type <> 'CLOSING' GROUP BY 1, 2 ORDER BY 1`;
@@ -186,18 +187,38 @@ analyticsRouter.get('/dashboard', requirePerm('accounting.access'), ah(async (_r
     !cfg.startDate && { level: 'info', key: 'notStarted', n: 0, link: '/accounting/settings' },
   ].filter(Boolean);
   const fixedNet = (k(rowsY, 'FIXED_ASSETS_GROUP')?.closing ?? 0);
+  // Balances follow the accounting links (the accounts the entries really go to), not only the built-in accounts:
+  // a role mapped to the clinic's own account, cheques imported into their own account, suppliers and insurers
+  // with their own accounts, boxes and banks wherever their account sits in the chart.
+  const m = await loadMapping().catch(() => null);
+  const rowById = new Map(rowsY.map((r) => [r.id, r]));
+  const sumOf = (ids: (string | null | undefined)[]) => {
+    const set = new Set(ids.filter(Boolean) as string[]);
+    const inside = (id: string) => { for (let p = rowById.get(id)?.parentId; p; p = rowById.get(p)?.parentId) if (set.has(p)) return true; return false; };
+    return Number([...set].filter((id) => !inside(id)).reduce((t, id) => t + (rowById.get(id)?.closing ?? 0), 0).toFixed(3));
+  };
+  // The built-in account and the account the link points to (both, when the clinic moved a role to its own account).
+  const roleIds = (key: string) => { let mapped: string | undefined; try { mapped = m?.role(key); } catch { /* not linked */ } return [k(rowsY, key)?.id, mapped]; };
+  const [treasuries, holds] = await Promise.all([
+    prisma.treasury.findMany({ select: { kind: true, accountId: true } }),
+    prisma.cheque.findMany({ where: { holdAccountId: { not: null } }, distinct: ['direction', 'holdAccountId'], select: { direction: true, holdAccountId: true } }),
+  ]);
+  const hold = (dir: string) => holds.filter((h) => h.direction === dir).map((h) => h.holdAccountId);
+  const cfgMaps = m?.cfg;
   res.json({
     revenue: { today: pl(rowsD, 'REVENUE'), month: pl(rowsM, 'REVENUE'), year: pl(rowsY, 'REVENUE') },
     expense: { today: pl(rowsD, 'EXPENSE'), month: pl(rowsM, 'EXPENSE'), year: pl(rowsY, 'EXPENSE') },
     balances: {
-      cash: k(rowsY, 'CASH_GROUP')?.closing ?? 0, banks: k(rowsY, 'BANK_GROUP')?.closing ?? 0, visaClearing: k(rowsY, 'VISA_CLEARING')?.closing ?? 0,
-      arPatients: k(rowsY, 'AR_PATIENTS')?.closing ?? 0, arInsurance: k(rowsY, 'AR_INSURANCE')?.closing ?? 0, ap: k(rowsY, 'AP_SUPPLIERS')?.closing ?? 0,
-      salariesPayable: k(rowsY, 'SALARIES_PAYABLE')?.closing ?? 0, inventory: k(rowsY, 'INVENTORY')?.closing ?? 0, fixedAssets: fixedNet,
-      chequesOnHand: k(rowsY, 'CHEQUES_ON_HAND')?.closing ?? 0, chequesCollecting: k(rowsY, 'CHEQUES_UNDER_COLLECTION')?.closing ?? 0, chequesIssued: k(rowsY, 'CHEQUES_ISSUED')?.closing ?? 0,
+      cash: sumOf(treasuries.filter((x) => x.kind === 'CASH').map((x) => x.accountId)), banks: sumOf(treasuries.filter((x) => x.kind === 'BANK').map((x) => x.accountId)),
+      visaClearing: sumOf([...roleIds('VISA_CLEARING')]),
+      arPatients: sumOf([...roleIds('AR_PATIENTS')]), arInsurance: sumOf([...roleIds('AR_INSURANCE'), ...Object.values(cfgMaps?.insuranceAccounts ?? {})]),
+      ap: sumOf([...roleIds('AP_SUPPLIERS'), ...Object.values(cfgMaps?.supplierAccounts ?? {})]),
+      salariesPayable: sumOf([...roleIds('SALARIES_PAYABLE')]), inventory: sumOf([...roleIds('INVENTORY')]), fixedAssets: fixedNet,
+      chequesOnHand: sumOf([...roleIds('CHEQUES_ON_HAND'), ...hold('IN')]), chequesCollecting: sumOf([...roleIds('CHEQUES_UNDER_COLLECTION')]), chequesIssued: sumOf([...roleIds('CHEQUES_ISSUED'), ...hold('OUT')]),
     },
     visa: { notReached: D(visaOpen._sum.amount).sub(D(visaOpen._sum.settled)).toNumber(), count: visaOpen._count, fees: D(visaFees._sum.fee).toNumber(), reached: D(visaFees._sum.net).toNumber() },
     cheques: {
-      inReceived: cs('IN', ['RECEIVED', 'IN_SAFE', 'READY', 'UNDER_COLLECTION', 'COLLECTED', 'BOUNCED']), inSafe: cs('IN', ['RECEIVED', 'IN_SAFE', 'READY']), collecting: cs('IN', ['UNDER_COLLECTION']),
+      inReceived: cs('IN', ['RECEIVED', 'IN_SAFE', 'READY', 'DEPOSITED', 'UNDER_COLLECTION', 'COLLECTED', 'BOUNCED']), inSafe: cs('IN', ['RECEIVED', 'IN_SAFE', 'READY']), collecting: cs('IN', ['DEPOSITED', 'UNDER_COLLECTION']),
       collected: cs('IN', ['COLLECTED']), bounced: cs('IN', ['BOUNCED']), outUnpaid: cs('OUT', ['ISSUED', 'DELIVERED', 'DUE']),
     },
     charts: {

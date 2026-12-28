@@ -207,6 +207,25 @@ describe('cheques', () => {
     expect(await bal(bank.id)).toBe(k0 - 120);
   });
 
+  it('the dashboard counts cheques in the account the links really use (a clinic account, imported cheques)', async () => {
+    const onHand = async () => n((await admin.get('/api/accounting/dashboard')).body.balances.chequesOnHand);
+    const gl = async (ids: string[]) => { const ls = await prisma.journalLine.findMany({ where: { accountId: { in: ids }, entry: { status: 'POSTED' } } }); return Number(ls.reduce((t, l) => t + n(l.debit) - n(l.credit), 0).toFixed(3)); };
+    const builtIn = await prisma.account.findUniqueOrThrow({ where: { id: acc.CHEQUES_ON_HAND } });
+    const own = await prisma.account.create({ data: { code: `${builtIn.code}9`, name: 'شيكات برسم التحصيل — حساب العيادة', type: 'ASSET', nature: builtIn.nature, parentId: builtIn.parentId } });
+    const cur = (await prisma.setting.findUniqueOrThrow({ where: { key: 'accounting' } })).value as Record<string, unknown>;
+    await prisma.setting.update({ where: { key: 'accounting' }, data: { value: { ...cur, accountMap: { ...(cur.accountMap as object ?? {}), CHEQUES_ON_HAND: own.id } } } });
+    try {
+      const r = await voucher({ kind: 'RECEIPT', method: 'CHEQUE', amount: 80, counterAccountId: acc.AR_OTHER, partyName: 'مراجع', cheque: { number: 'DASH-1', bankName: 'بنك الإسكان', dueDate: `${Y}-06-01` } });
+      expect(r.status, JSON.stringify(r.body)).toBe(201);
+      expect(net(await entryOf(`voucher:${r.body.id}`), own.id)).toBe(80);
+      expect(await onHand()).toBe(await gl([builtIn.id, own.id]));
+      expect(await gl([own.id])).toBe(80);
+      await admin.post(`/api/accounting/vouchers/${r.body.id}/cancel`, {});
+    } finally {
+      await prisma.setting.update({ where: { key: 'accounting' }, data: { value: cur as object } });
+    }
+  });
+
   it('cheque inventory: every expected cheque is checked; a missing one leaves the count pending approval', async () => {
     const r3 = await voucher({ kind: 'RECEIPT', method: 'CHEQUE', amount: 50, counterAccountId: acc.AR_OTHER, partyName: 'مراجع', cheque: { number: '777', bankName: 'بنك القاهرة', dueDate: `${Y}-05-01` } });
     expect(r3.status).toBe(201);
