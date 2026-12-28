@@ -12,7 +12,8 @@ import { getSetting } from '../../lib/settings';
 import { D, r3 } from '../../lib/money';
 import { addDays, dateOnlyStr } from '../../lib/dates';
 import { dayOf } from './journal';
-import { postDoc } from './link';
+import { loadMapping, postDoc } from './link';
+import { planDoc } from './docs';
 import { docNumber } from './common';
 
 /**
@@ -117,6 +118,32 @@ chequesRouter.post('/cheques/:id/status', requirePerm('accounting.cheques.manage
   if (['BOUNCED', 'CANCELLED', 'STOPPED', 'RETURNED_TO_OWNER'].includes(b.to) && !b.note) throw badRequest('اذكر السبب');
   await prisma.$transaction((tx) => move(tx, req.ctx, req.params.id, b.to, b));
   res.json({ ok: true });
+}));
+
+/**
+ * The entry a status change would post, with the real account names (nothing is saved: the change is tried in a
+ * transaction that is always rolled back). Same rules as the posting itself, so what the dialog shows is what is booked.
+ */
+class Preview { constructor(public value: unknown) {} }
+chequesRouter.post('/cheques/:id/preview', requirePerm('accounting.cheques.manage'), ah(async (req, res) => {
+  const b = parse(z.object({ to: z.nativeEnum(ChequeStatus), date: day, treasuryId: z.string().uuid().nullable().optional(), fee: z.coerce.number().min(0).default(0) }), req.body);
+  try {
+    await prisma.$transaction(async (tx) => {
+      const c = await tx.cheque.findUnique({ where: { id: req.params.id } });
+      if (!c) throw notFound('الشيك غير موجود');
+      const ev = await tx.chequeEvent.create({ data: { chequeId: c.id, fromStatus: c.status, toStatus: b.to, date: dayOf(b.date), treasuryId: b.treasuryId ?? c.treasuryId, fee: b.fee, userId: req.ctx.userId } });
+      if (b.treasuryId) await tx.cheque.update({ where: { id: c.id }, data: { treasuryId: b.treasuryId } });
+      let plan;
+      try { plan = await planDoc(tx, 'cheque-event', ev.id, await loadMapping(tx)); }
+      catch (e) { throw new Preview({ error: (e as Error).message }); }
+      if (plan.do !== 'post') throw new Preview({ lines: [], note: plan.do === 'skip' ? plan.note : plan.why });
+      const accs = await tx.account.findMany({ where: { id: { in: plan.lines.map((l) => l.accountId) } }, select: { id: true, code: true, name: true } });
+      throw new Preview({ lines: plan.lines.map((l) => { const a = accs.find((x) => x.id === l.accountId); return { code: a?.code ?? '', name: a?.name ?? '', debit: Number(l.debit), credit: Number(l.credit) }; }) });
+    });
+  } catch (e) {
+    if (e instanceof Preview) return void res.json(e.value);
+    throw e;
+  }
 }));
 
 /** Deposit one or many incoming cheques together: they become «under collection» (not yet in the bank balance). */

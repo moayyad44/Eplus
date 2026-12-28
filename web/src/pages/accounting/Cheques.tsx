@@ -95,13 +95,40 @@ function MoveForm({ c, to, onClose }: { c: Cheque; to: string; onClose: () => vo
   return (
     <Dialog open onClose={onClose} size="sm" title={`${t('ao.ch.number')} ${c.number} → ${t(`ao.ch.st.${to}`)}`} footer={<><Button variant="outline" onClick={onClose}>{t('common.cancel')}</Button><Button variant={to === 'BOUNCED' ? 'danger' : 'primary'} loading={save.isPending} onClick={() => save.mutate(undefined)}>{t('common.save')}</Button></>}>
       <div className="space-y-3">
-        <p className="text-sm text-ink-muted">{t(`ao.ch.effect.${to}`, { defaultValue: '' })}</p>
+        <EntryPreview chequeId={c.id} to={to} date={v.date} treasuryId={v.treasuryId} fee={v.fee} fallback={t(`ao.ch.effect.${to}`, { defaultValue: '' })} />
         <Field label={t('ao.date')}><Input type="date" value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} /></Field>
         {needBank && <Field label={t('ao.ch.bankAccount')}><TreasurySelect kind="BANK" value={v.treasuryId} onChange={(x) => setV({ ...v, treasuryId: x })} /></Field>}
         {to === 'BOUNCED' && <Field label={t('ao.ch.bounceFee')}><Input type="number" step="0.001" dir="ltr" value={v.fee} onChange={(e) => setV({ ...v, fee: e.target.value })} /></Field>}
         <Field label={needNote ? t('ao.reason') : t('ao.notes')} required={needNote}><Textarea rows={2} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} /></Field>
       </div>
     </Dialog>
+  );
+}
+
+type PreviewLine = { code: string; name: string; debit: number; credit: number };
+/** The real entry the change would post (account codes and names from the accounting links), before saving. */
+function EntryPreview({ chequeId, to, date, treasuryId, fee, fallback }: { chequeId: string; to: string; date: string; treasuryId: string; fee: string; fallback: string }) {
+  const { t } = useTranslation();
+  const q = useQuery({
+    queryKey: ['acc', 'cheque-preview', chequeId, to, date, treasuryId, fee],
+    queryFn: () => api.post<{ lines?: PreviewLine[]; note?: string; error?: string }>(`/accounting/cheques/${chequeId}/preview`, { to, date, treasuryId: treasuryId || null, fee: Number(fee || 0) }),
+    enabled: /^\d{4}-\d{2}-\d{2}$/.test(date),
+    staleTime: 0,
+  });
+  const d = q.data;
+  if (!d) return <p className="text-sm text-ink-muted">{fallback}</p>;
+  if (d.error) return <p className="rounded-lg bg-danger-50 p-2 text-sm text-danger-700">{d.error}</p>;
+  if (!d.lines?.length) return <p className="text-sm text-ink-muted">{d.note ?? t('ao.ch.noEntry')}</p>;
+  return (
+    <div className="rounded-lg bg-surface-sunken p-2 text-sm">
+      <p className="mb-1 text-xs text-ink-muted">{t('ao.ch.willPost')}</p>
+      {d.lines.map((l, i) => (
+        <div key={i} className="flex items-center justify-between gap-2 py-0.5">
+          <span><b className={l.debit > 0 ? 'text-primary-700' : 'text-ink-muted'}>{l.debit > 0 ? t('ao.ch.dr') : t('ao.ch.cr')}</b> <span dir="ltr" className="text-xs text-ink-muted">{l.code}</span> {l.name}</span>
+          <Money v={l.debit > 0 ? l.debit : l.credit} />
+        </div>
+      ))}
+    </div>
   );
 }
 

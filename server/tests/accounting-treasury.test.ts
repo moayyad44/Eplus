@@ -192,6 +192,17 @@ describe('cheques', () => {
     out = (await prisma.cheque.findFirstOrThrow({ where: { number: 'OUT-1' } })).id;
     expect(await bal(bank.id)).toBe(k0);
     expect(net(await entryOf(`voucher:${r.body.id}`), acc.CHEQUES_ISSUED)).toBe(-120);
+    // The dialog shows the real entry first (account codes and names), and the preview saves nothing.
+    const pv = await admin.post(`/api/accounting/cheques/${out}/preview`, { to: 'CLEARED', date: `${Y}-04-26`, treasuryId: bank.id });
+    expect(pv.status, JSON.stringify(pv.body)).toBe(200);
+    const bankAcc = await prisma.account.findUniqueOrThrow({ where: { id: (await prisma.treasury.findUniqueOrThrow({ where: { id: bank.id } })).accountId } });
+    const issuedAcc = await prisma.account.findUniqueOrThrow({ where: { id: acc.CHEQUES_ISSUED } });
+    expect(pv.body.lines).toEqual([
+      { code: issuedAcc.code, name: issuedAcc.name, debit: 120, credit: 0 },
+      { code: bankAcc.code, name: bankAcc.name, debit: 0, credit: 120 },
+    ]);
+    expect((await prisma.cheque.findUniqueOrThrow({ where: { id: out } })).status).not.toBe('CLEARED');
+    expect(await prisma.chequeEvent.count({ where: { chequeId: out, toStatus: 'CLEARED' } })).toBe(0);
     expect((await admin.post(`/api/accounting/cheques/${out}/status`, { to: 'CLEARED', date: `${Y}-04-26` })).status).toBe(200);
     expect(await bal(bank.id)).toBe(k0 - 120);
   });
