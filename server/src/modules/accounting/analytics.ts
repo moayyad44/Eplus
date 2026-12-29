@@ -186,23 +186,37 @@ analyticsRouter.get('/dashboard', requirePerm('accounting.access'), ah(async (_r
     payable && { level: 'info', key: 'payrollUnpaid', n: payable, link: '/accounting/payroll' },
     !cfg.startDate && { level: 'info', key: 'notStarted', n: 0, link: '/accounting/settings' },
   ].filter(Boolean);
-  const fixedNet = (k(rowsY, 'FIXED_ASSETS_GROUP')?.closing ?? 0);
   // Balances follow the accounting links (the accounts the entries really go to), not only the built-in accounts:
   // a role mapped to the clinic's own account, cheques imported into their own account, suppliers and insurers
   // with their own accounts, boxes and banks wherever their account sits in the chart.
   const m = await loadMapping().catch(() => null);
   const rowById = new Map(rowsY.map((r) => [r.id, r]));
-  const sumOf = (ids: (string | null | undefined)[]) => {
+  // Accounts are added debit-positive (a contra account such as accumulated depreciation subtracts), then shown on
+  // the tile's natural side: debit for assets, credit for liabilities.
+  const sumOf = (ids: (string | null | undefined)[], side: 'DEBIT' | 'CREDIT' = 'DEBIT') => {
     const set = new Set(ids.filter(Boolean) as string[]);
     const inside = (id: string) => { for (let p = rowById.get(id)?.parentId; p; p = rowById.get(p)?.parentId) if (set.has(p)) return true; return false; };
-    return Number([...set].filter((id) => !inside(id)).reduce((t, id) => t + (rowById.get(id)?.closing ?? 0), 0).toFixed(3));
+    const dr = [...set].filter((id) => !inside(id)).reduce((t, id) => { const r = rowById.get(id); return t + (r ? (r.nature === 'DEBIT' ? r.closing : -r.closing) : 0); }, 0);
+    return Number((side === 'DEBIT' ? dr : -dr).toFixed(3)) || 0;
   };
   // The built-in account and the account the link points to (both, when the clinic moved a role to its own account).
   const roleIds = (key: string) => { let mapped: string | undefined; try { mapped = m?.role(key); } catch { /* not linked */ } return [k(rowsY, key)?.id, mapped]; };
-  const [treasuries, holds] = await Promise.all([
+  const [treasuries, holds, assets, stock, poSum, supPaid] = await Promise.all([
     prisma.treasury.findMany({ select: { kind: true, accountId: true } }),
     prisma.cheque.findMany({ where: { holdAccountId: { not: null } }, distinct: ['direction', 'holdAccountId'], select: { direction: true, holdAccountId: true } }),
+    prisma.fixedAsset.findMany({ select: { accountId: true, cost: true, status: true, depreciations: { select: { amount: true } } } }),
+    prisma.$queryRaw<{ v: Prisma.Decimal | null }[]>`SELECT SUM(quantity * "purchasePrice") AS v FROM inventory_items WHERE "deletedAt" IS NULL AND "isActive"`,
+    prisma.purchaseOrder.aggregate({ where: { status: 'RECEIVED' }, _sum: { total: true } }),
+    prisma.supplierPayment.aggregate({ where: { voidedAt: null }, _sum: { amount: true } }),
   ]);
+  // The same figures as their own registers show them, so a gap with the books is visible on the tile.
+  const liveAssets = assets.filter((a) => a.status !== 'SOLD' && a.status !== 'DISPOSED');
+  const registers = {
+    ap: D(poSum._sum.total).sub(D(supPaid._sum.amount)).toNumber(),
+    inventory: Number(D(stock[0]?.v).toFixed(3)),
+    fixedAssets: Number(liveAssets.reduce((t, a) => t.add(a.cost).sub(a.depreciations.reduce((x, d) => x.add(d.amount), D(0))), D(0)).toFixed(3)),
+    chequesOnHand: cs('IN', ['RECEIVED', 'IN_SAFE', 'READY']), chequesCollecting: cs('IN', ['DEPOSITED', 'UNDER_COLLECTION']), chequesIssued: cs('OUT', ['ISSUED', 'DELIVERED', 'DUE']),
+  };
   const hold = (dir: string) => holds.filter((h) => h.direction === dir).map((h) => h.holdAccountId);
   const cfgMaps = m?.cfg;
   res.json({
@@ -212,10 +226,13 @@ analyticsRouter.get('/dashboard', requirePerm('accounting.access'), ah(async (_r
       cash: sumOf(treasuries.filter((x) => x.kind === 'CASH').map((x) => x.accountId)), banks: sumOf(treasuries.filter((x) => x.kind === 'BANK').map((x) => x.accountId)),
       visaClearing: sumOf([...roleIds('VISA_CLEARING')]),
       arPatients: sumOf([...roleIds('AR_PATIENTS')]), arInsurance: sumOf([...roleIds('AR_INSURANCE'), ...Object.values(cfgMaps?.insuranceAccounts ?? {})]),
-      ap: sumOf([...roleIds('AP_SUPPLIERS'), ...Object.values(cfgMaps?.supplierAccounts ?? {})]),
-      salariesPayable: sumOf([...roleIds('SALARIES_PAYABLE')]), inventory: sumOf([...roleIds('INVENTORY')]), fixedAssets: fixedNet,
-      chequesOnHand: sumOf([...roleIds('CHEQUES_ON_HAND'), ...hold('IN')]), chequesCollecting: sumOf([...roleIds('CHEQUES_UNDER_COLLECTION')]), chequesIssued: sumOf([...roleIds('CHEQUES_ISSUED'), ...hold('OUT')]),
+      ap: sumOf([...roleIds('AP_SUPPLIERS'), ...Object.values(cfgMaps?.supplierAccounts ?? {})], 'CREDIT'),
+      salariesPayable: sumOf([...roleIds('SALARIES_PAYABLE')], 'CREDIT'), inventory: sumOf([...roleIds('INVENTORY')]),
+      // The fixed-asset group, every account an asset was booked to (wherever it sits) and accumulated depreciation.
+      fixedAssets: sumOf([k(rowsY, 'FIXED_ASSETS_GROUP')?.id, ...new Set(assets.map((a) => a.accountId)), ...roleIds('ACCUM_DEPRECIATION')]),
+      chequesOnHand: sumOf([...roleIds('CHEQUES_ON_HAND'), ...hold('IN')]), chequesCollecting: sumOf([...roleIds('CHEQUES_UNDER_COLLECTION')]), chequesIssued: sumOf([...roleIds('CHEQUES_ISSUED'), ...hold('OUT')], 'CREDIT'),
     },
+    registers,
     visa: { notReached: D(visaOpen._sum.amount).sub(D(visaOpen._sum.settled)).toNumber(), count: visaOpen._count, fees: D(visaFees._sum.fee).toNumber(), reached: D(visaFees._sum.net).toNumber() },
     cheques: {
       inReceived: cs('IN', ['RECEIVED', 'IN_SAFE', 'READY', 'DEPOSITED', 'UNDER_COLLECTION', 'COLLECTED', 'BOUNCED']), inSafe: cs('IN', ['RECEIVED', 'IN_SAFE', 'READY']), collecting: cs('IN', ['DEPOSITED', 'UNDER_COLLECTION']),

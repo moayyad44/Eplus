@@ -14,6 +14,7 @@ interface Dash {
   revenue: Record<'today' | 'month' | 'year', number>; expense: Record<'today' | 'month' | 'year', number>;
   balances: Record<'cash' | 'banks' | 'visaClearing' | 'arPatients' | 'arInsurance' | 'ap' | 'salariesPayable' | 'inventory' | 'fixedAssets' | 'chequesOnHand' | 'chequesCollecting' | 'chequesIssued', number>;
   visa: { notReached: number; count: number; fees: number; reached: number };
+  registers: Partial<Record<'ap' | 'inventory' | 'fixedAssets' | 'chequesOnHand' | 'chequesCollecting' | 'chequesIssued', number>>;
   cheques: Record<'inReceived' | 'inSafe' | 'collecting' | 'collected' | 'bounced' | 'outUnpaid', number>;
   charts: { months: { month: string; revenue: number; expense: number; profit: number }[]; byMethod: { label: string; value: number }[]; byCategory: { label: string; value: number }[]; byDoctor: { label: string; value: number }[] };
   alerts: { level: 'info' | 'warning' | 'danger'; key: string; n: number; link: string }[]; startDate: string | null;
@@ -59,7 +60,13 @@ export default function AccountingDashboard() {
       {tops.length > 0 && <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{tops.map((k) => top[k])}</div>}
       {tiles.length > 0 && <Card className="mb-4">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {tiles.map((k) => <StatCard key={k} label={t(`ao.dash.b.${k}`)} value={amt0(b[k])} tone={TILE_LINK[k][1]} onClick={() => nav(TILE_LINK[k][0])} />)}
+          {tiles.map((k) => {
+            // When the books and the module's own register disagree, both are shown so the gap is visible.
+            const reg = (d.registers ?? {})[k as keyof Dash['registers']];
+            const gap = reg !== undefined && Math.abs(reg - b[k]) >= 0.001;
+            return <StatCard key={k} label={t(`ao.dash.b.${k}`)} value={amt0(b[k])} tone={TILE_LINK[k][1]} onClick={() => nav(TILE_LINK[k][0])}
+              hint={gap ? <span className="text-warning-700">{t(`ao.dash.reg.${k}`, { v: amt0(reg!) })}</span> : undefined} />;
+          })}
         </div>
       </Card>}
       {(shown('monthly') || shown('visa') || shown('cheques')) && <div className="mb-4 grid gap-4 lg:grid-cols-3">

@@ -80,6 +80,21 @@ describe('fixed assets', () => {
     const se = await entryOf(`asset-disposal:${a.body.id}`);
     expect([net(se, acc.ACCUM_DEPRECIATION), net(se, box.accountId), net(se, acc.FA_FURNITURE), net(se, acc.REV_OTHER)]).toEqual([100, 1150, -1200, -50]);
   });
+
+  it('the dashboard counts an asset booked to an account outside the fixed-asset group, net of depreciation, and shows the register', async () => {
+    const fa = async () => (await admin.get('/api/accounting/dashboard')).body as { balances: { fixedAssets: number }; registers: { fixedAssets: number } };
+    const before = await fa();
+    const parent = await prisma.account.findFirstOrThrow({ where: { systemKey: 'INVENTORY' } });
+    const own = await prisma.account.create({ data: { code: '1188', name: 'أجهزة العيادة (حساب العيادة)', type: 'ASSET', nature: 'DEBIT', parentId: parent.parentId } });
+    const a = await admin.post('/api/accounting/assets', { name: 'جهاز أشعة', accountId: own.id, purchaseDate: `${Y}-10-01`, cost: 600, usefulLifeMonths: 12, fundingAccountId: box.accountId });
+    expect(a.status, JSON.stringify(a.body)).toBe(201);
+    expect((await admin.post('/api/accounting/assets/depreciation', { month: `${Y}-10` })).status).toBe(200);
+    const after = await fa();
+    expect(Number((after.balances.fixedAssets - before.balances.fixedAssets).toFixed(3))).toBe(550);
+    expect(Number((after.registers.fixedAssets - before.registers.fixedAssets).toFixed(3))).toBe(550);
+    expect(after.balances.fixedAssets).toBe(after.registers.fixedAssets);
+    await admin.post(`/api/accounting/assets/${a.body.id}/dispose`, { date: `${Y}-10-31`, sold: false });
+  });
 });
 
 describe('reports, dashboard, export and year closing', () => {
