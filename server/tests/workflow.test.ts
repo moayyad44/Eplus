@@ -193,7 +193,7 @@ describe('end-to-end clinical & billing workflow', () => {
     expect(res.status).toBe(201);
     invoiceId = res.body.id;
     const inv = res.body;
-    expect(inv.invoiceNumber).toMatch(/^INV-\d{6}$/);
+    expect(inv.invoiceNumber).toMatch(/^INV-(\d{4}-)?\d{6}$/);
     expect(inv.items.some((i: { isMandatory: boolean; description: string }) => i.isMandatory && i.description === 'كشفية طبية')).toBe(true);
     // 15 (exam) + 8 (CBC) + 2 × 1.5 (medication) = 26
     expect(inv.total).toBe(26);

@@ -221,3 +221,31 @@ describe('supplier payments count as money paid out', () => {
     expect((await admin.get(`/api/reports/financial?from=${day}&to=${day}`)).body.summary.supplierPayments).toBe(0);
   });
 });
+
+describe('yearly invoice numbering', () => {
+  it('from the set year on, numbers carry the invoice year and run on within it; earlier years keep the continuous serial', async () => {
+    const Y = new Date().getFullYear();
+    const row = await prisma.setting.findUniqueOrThrow({ where: { key: 'financial' } });
+    const cur = row.value as Record<string, unknown>;
+    await prisma.setting.update({ where: { key: 'financial' }, data: { value: { ...cur, invoiceYearlyFrom: Y } } });
+    try {
+      const a = await newInvoice(admin, { invoiceDate: today });
+      const b = await newInvoice(admin, { invoiceDate: today });
+      expect([a.status, b.status]).toEqual([201, 201]);
+      const seq = (n: string) => Number(n.slice(-6));
+      expect(a.body.invoiceNumber).toMatch(new RegExp(`^INV-${Y}-\\d{6}$`));
+      expect(seq(b.body.invoiceNumber)).toBe(seq(a.body.invoiceNumber) + 1);
+      // A back-dated invoice of an earlier year continues the old continuous serial.
+      const old = await newInvoice(admin, { invoiceDate: `${Y - 1}-06-15` });
+      expect(old.status, JSON.stringify(old.body)).toBe(201);
+      expect(old.body.invoiceNumber).toMatch(/^INV-\d{6}$/);
+      // 0 switches it off: continuous again.
+      await prisma.setting.update({ where: { key: 'financial' }, data: { value: { ...cur, invoiceYearlyFrom: 0 } } });
+      const c = await newInvoice(admin, { invoiceDate: today });
+      expect(c.body.invoiceNumber).toMatch(/^INV-\d{6}$/);
+      expect(seq(c.body.invoiceNumber)).toBe(seq(old.body.invoiceNumber) + 1);
+    } finally {
+      await prisma.setting.update({ where: { key: 'financial' }, data: { value: cur as object } });
+    }
+  });
+});

@@ -209,6 +209,17 @@ async function moveStockForInvoice(tx: Tx, ctx: Ctx, invoiceId: string, invoiceN
   }
 }
 
+/**
+ * One serial shared by all invoice templates. From the year set in the financial settings on, it restarts at 1 each
+ * year by the invoice date (INV-2027-000001); earlier years keep the old continuous serial (INV-001235), so a
+ * back-dated invoice of such a year continues it. Numbers never repeat: the year is part of the number.
+ */
+async function nextInvoiceNumber(tx: Tx, fin: { invoicePrefix: string; invoiceYearlyFrom: number }, issuedAt: Date) {
+  const year = issuedAt.getFullYear();
+  if (fin.invoiceYearlyFrom && year >= fin.invoiceYearlyFrom) return `${fin.invoicePrefix}${year}-${pad(await nextCounter(tx, `invoice:${year}`), 6)}`;
+  return `${fin.invoicePrefix}${pad(await nextCounter(tx, 'invoice'), 6)}`;
+}
+
 export async function issueInvoice(tx: Tx, ctx: Ctx, invoiceId: string) {
   const inv = await tx.invoice.findUnique({ where: { id: invoiceId } });
   if (!inv) throw notFound();
@@ -216,12 +227,11 @@ export async function issueInvoice(tx: Tx, ctx: Ctx, invoiceId: string) {
   // The insurance must still be valid on the day the invoice is issued.
   if (inv.patientInsuranceId) await usableMembership(tx, inv.patientId, inv.patientInsuranceId);
   const fin = await getSetting('financial', tx);
-  const n = await nextCounter(tx, 'invoice'); // single serial shared by all invoice templates
   // The invoice date is the requested (back-dated) one kept on the draft, else now. The real issue moment is
   // kept apart, and the due date runs from it so a back-dated invoice is not instantly overdue.
   const recordedAt = new Date();
   const issuedAt = inv.issuedAt ?? recordedAt;
-  const invoiceNumber = `${fin.invoicePrefix}${pad(n, 6)}`;
+  const invoiceNumber = await nextInvoiceNumber(tx, fin, issuedAt);
   const updated = await tx.invoice.update({
     where: { id: inv.id },
     data: {

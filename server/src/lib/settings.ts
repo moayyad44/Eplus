@@ -23,6 +23,8 @@ export const settingSchemas = {
     dateFormat: z.enum(['DMY', 'MDY', 'YMD']).default('DMY'),
     defaultTaxRate: z.number().min(0).max(100).default(0),
     invoicePrefix: z.string().max(12).default('INV-'),
+    /** Invoice numbers restart at 1 each year from this year on (INV-2027-000001), by the invoice date; earlier years keep the one continuous serial. 0 = always continuous. */
+    invoiceYearlyFrom: z.number({ invalid_type_error: 'أدخل رقماً' }).int().refine((v) => v === 0 || (v >= 2000 && v <= 2100), 'سنة غير صالحة (أو 0 للترقيم المستمر)').default(2027),
     receiptPrefix: z.string().max(12).default('RCP-'),
     invoiceDueDays: z.number().int().min(0).max(365).default(30),
     invoiceFooter: z.string().max(500).default('شكراً لثقتكم'),
