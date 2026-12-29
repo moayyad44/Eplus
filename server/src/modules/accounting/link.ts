@@ -6,7 +6,7 @@ import { D, r3 } from '../../lib/money';
 import { notifyPermission } from '../../lib/notify';
 import { createEntry, deleteEntry, ensureOpenPeriod, dayOf, updateEntry, type LineInput } from './journal';
 import { planDoc } from './docs';
-import { trackVisa } from './visa';
+import { cardMethodIds, trackVisa } from './visa';
 
 /**
  * Link between EmergencyPlus and the books.
@@ -465,7 +465,7 @@ export async function resyncFrom(startDate: string) {
     await q('claim-event', await prisma.insuranceClaimEvent.findMany({ where: { createdAt: { gte: from }, type: { in: ['TRANSFER_TO_PATIENT', 'WRITE_OFF'] } }, select: { id: true } })),
   ].reduce((a, b) => a + b, 0);
   // Card payments from the start date on enter the Visa box (followed until they reach the bank).
-  const visa = await prisma.payment.findMany({ where: { paidAt: { gte: from }, method: { code: 'VISA' } }, select: { id: true } });
+  const visa = await prisma.payment.findMany({ where: { paidAt: { gte: from }, methodId: { in: await cardMethodIds() } }, select: { id: true } });
   for (const p of visa) await prisma.$transaction((tx) => trackVisa(tx, 'payment', p.id));
   return n;
 }

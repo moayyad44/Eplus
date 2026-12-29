@@ -14,7 +14,7 @@ interface Dash {
   revenue: Record<'today' | 'month' | 'year', number>; expense: Record<'today' | 'month' | 'year', number>;
   balances: Record<'cash' | 'banks' | 'visaClearing' | 'arPatients' | 'arInsurance' | 'ap' | 'salariesPayable' | 'inventory' | 'fixedAssets' | 'chequesOnHand' | 'chequesCollecting' | 'chequesIssued', number>;
   visa: { notReached: number; count: number; fees: number; reached: number };
-  registers: Partial<Record<'ap' | 'inventory' | 'fixedAssets' | 'chequesOnHand' | 'chequesCollecting' | 'chequesIssued', number>>;
+  registers: Partial<Record<'visaClearing' | 'ap' | 'inventory' | 'fixedAssets' | 'chequesOnHand' | 'chequesCollecting' | 'chequesIssued', number>>;
   cheques: Record<'inReceived' | 'inSafe' | 'collecting' | 'collected' | 'bounced' | 'outUnpaid', number>;
   charts: { months: { month: string; revenue: number; expense: number; profit: number }[]; byMethod: { label: string; value: number }[]; byCategory: { label: string; value: number }[]; byDoctor: { label: string; value: number }[] };
   alerts: { level: 'info' | 'warning' | 'danger'; key: string; n: number; link: string }[]; startDate: string | null;

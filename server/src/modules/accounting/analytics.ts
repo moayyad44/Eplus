@@ -14,6 +14,7 @@ import { addDays, dateOnlyStr, ymd } from '../../lib/dates';
 import { dayOf } from './journal';
 import { loadMapping, postDoc } from './link';
 import { accountBalances } from './ledger';
+import { syncCardPayments } from './visa';
 import { addSheet } from './xlsx';
 
 /** Aging, revenue analysis, cash flow, dashboard figures and alerts, Excel export, fiscal year closing. */
@@ -131,6 +132,7 @@ analyticsRouter.get('/reports/cash-flow', requirePerm('accounting.reports.view')
 
 /** Everything the accounting dashboard shows: figures, charts and alerts — all from real data. */
 analyticsRouter.get('/dashboard', requirePerm('accounting.access'), ah(async (_req, res) => {
+  await syncCardPayments();
   const cfg = await getSetting('accounting');
   const t = today(), y = t.slice(0, 4), ms = `${t.slice(0, 8)}01`;
   const rowsY = await accountBalances(dayOf(`${y}-01-01`), dayOf(t));
@@ -215,6 +217,7 @@ analyticsRouter.get('/dashboard', requirePerm('accounting.access'), ah(async (_r
     ap: D(poSum._sum.total).sub(D(supPaid._sum.amount)).toNumber(),
     inventory: Number(D(stock[0]?.v).toFixed(3)),
     fixedAssets: Number(liveAssets.reduce((t, a) => t.add(a.cost).sub(a.depreciations.reduce((x, d) => x.add(d.amount), D(0))), D(0)).toFixed(3)),
+    visaClearing: Number(D(visaOpen._sum.amount).sub(D(visaOpen._sum.settled)).toFixed(3)),
     chequesOnHand: cs('IN', ['RECEIVED', 'IN_SAFE', 'READY']), chequesCollecting: cs('IN', ['DEPOSITED', 'UNDER_COLLECTION']), chequesIssued: cs('OUT', ['ISSUED', 'DELIVERED', 'DUE']),
   };
   const hold = (dir: string) => holds.filter((h) => h.direction === dir).map((h) => h.holdAccountId);

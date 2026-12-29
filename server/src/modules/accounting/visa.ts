@@ -23,13 +23,35 @@ import { readTable, toAmount } from './xlsx';
  */
 export const visaRouter = Router();
 
+/**
+ * Payment methods that are card payments: the built-in «VISA» and any other method (another card machine, a
+ * second bank's POS…) linked to the Visa-clearing account. Their money waits in that account until a settlement,
+ * so they must all be in the Visa box, or the account grows with amounts that can never be settled.
+ */
+export async function cardMethodIds(db: Tx | typeof prisma = prisma) {
+  const cfg = await getSetting('accounting', db);
+  const clearing = cfg.accountMap.VISA_CLEARING ?? (await db.account.findFirst({ where: { systemKey: 'VISA_CLEARING' }, select: { id: true } }))?.id;
+  const methods = await db.paymentMethod.findMany({ select: { id: true, code: true } });
+  return methods.filter((m) => m.code === 'VISA' || (clearing && cfg.methodAccounts[m.id] === clearing)).map((m) => m.id);
+}
+
+/** Card payments that are not in the Visa box yet (methods linked to Visa clearing later, older payments): added now. */
+export async function syncCardPayments() {
+  const cfg = await getSetting('accounting');
+  if (!cfg.startDate) return 0;
+  const ids = await cardMethodIds();
+  const missing = await prisma.payment.findMany({ where: { methodId: { in: ids }, paidAt: { gte: new Date(`${cfg.startDate}T00:00:00`) }, NOT: { id: { in: (await prisma.visaTransaction.findMany({ where: { sourceType: 'payment' }, select: { sourceId: true } })).map((t) => t.sourceId) } } }, select: { id: true } });
+  for (const p of missing) await prisma.$transaction((tx) => trackVisa(tx, 'payment', p.id));
+  return missing.length;
+}
+
 /** Keep the card-payment record of a payment / receipt voucher in step with it. Call inside its transaction. */
 export async function trackVisa(tx: Tx, sourceType: 'payment' | 'voucher', id: string) {
   const existing = await tx.visaTransaction.findUnique({ where: { sourceType_sourceId: { sourceType, sourceId: id } } });
   let data: { date: Date; amount: Prisma.Decimal; posReference: string | null; invoiceNumber: string | null; patientName: string | null; recordedBy: string | null; status: VisaStatus } | null = null;
   if (sourceType === 'payment') {
     const p = await tx.payment.findUnique({ where: { id }, include: { method: true, invoice: { select: { invoiceNumber: true } }, patient: { select: { fullName: true } } } });
-    if (p && p.method.code === 'VISA') {
+    if (p && (await cardMethodIds(tx)).includes(p.methodId)) {
       const by = p.receivedById ? (await tx.user.findUnique({ where: { id: p.receivedById }, select: { fullName: true } }))?.fullName ?? null : null;
       data = { date: p.paidAt, amount: D(p.amount), posReference: p.reference, invoiceNumber: p.invoice.invoiceNumber, patientName: p.patient.fullName, recordedBy: by, status: p.voidedAt ? 'CANCELLED' : p.type === 'REFUND' ? 'REFUNDED' : 'PENDING' };
     }
@@ -61,6 +83,7 @@ async function recompute(tx: Tx, id: string) {
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 visaRouter.get('/visa/summary', requireAnyPerm('accounting.visa.manage', 'accounting.reports.view'), ah(async (_req, res) => {
+  await syncCardPayments();
   const { visaLateDays } = await getSetting('accounting');
   const late = addDays(new Date(), -visaLateDays);
   const [open, lateAgg, settlements, review, cancelled] = await Promise.all([

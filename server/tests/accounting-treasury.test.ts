@@ -146,6 +146,30 @@ describe('Visa box', () => {
     expect((await admin.post(`/api/billing/payments/${pays[2]}/void`, { reason: 'خطأ' })).status).toBe(200);
     expect((await prisma.visaTransaction.findFirstOrThrow({ where: { posReference: 'POS-333' } })).status).toBe('CANCELLED');
   });
+
+  it('a second card machine linked to Visa clearing is followed in the Visa box too (and older payments are picked up)', async () => {
+    const m = await prisma.paymentMethod.create({ data: { code: 'NETWORK_POS', name: 'نتورك (ماكينة ثانية)' } });
+    const cur = (await prisma.setting.findUniqueOrThrow({ where: { key: 'accounting' } })).value as Record<string, unknown>;
+    await prisma.setting.update({ where: { key: 'accounting' }, data: { value: { ...cur, methodAccounts: { ...(cur.methodAccounts as object ?? {}), [m.id]: acc.VISA_CLEARING } } } });
+    const p = await prisma.patient.findFirstOrThrow();
+    const tpl = (await prisma.invoiceTemplate.findFirstOrThrow({ where: { isDefault: false, items: { none: {} } } })).id;
+    const svc = await prisma.service.findUniqueOrThrow({ where: { code: 'SRV-ECG' } });
+    const inv = await admin.post('/api/billing/invoices', { patientId: p.id, templateId: tpl, items: [{ serviceId: svc.id, quantity: 1 }], issue: true, invoiceDate: `${Y}-01-22` });
+    const pay = await admin.post(`/api/billing/invoices/${inv.body.id}/payments`, { amount: n(svc.price), methodId: m.id, reference: 'NET-1', paidAt: new Date(`${Y}-01-22T10:00:00`).toISOString() });
+    expect(pay.status, JSON.stringify(pay.body)).toBe(201);
+    const t = await prisma.visaTransaction.findUniqueOrThrow({ where: { sourceType_sourceId: { sourceType: 'payment', sourceId: pay.body.payment.id } } });
+    expect([n(t.amount), t.status]).toEqual([n(svc.price), 'PENDING']);
+    // A payment that entered Visa clearing before the box knew its method is added when the box is opened.
+    await prisma.visaTransaction.delete({ where: { id: t.id } });
+    const now = (await prisma.setting.findUniqueOrThrow({ where: { key: 'accounting' } })).value as Record<string, unknown>;
+    await prisma.setting.update({ where: { key: 'accounting' }, data: { value: { ...now, startDate: now.startDate ?? `${Y}-01-01` } } });
+    try {
+      expect((await admin.get('/api/accounting/visa/summary')).status).toBe(200);
+      expect(await prisma.visaTransaction.count({ where: { sourceType: 'payment', sourceId: pay.body.payment.id } })).toBe(1);
+    } finally {
+      await prisma.setting.update({ where: { key: 'accounting' }, data: { value: now as object } });
+    }
+  });
 });
 
 describe('cheques', () => {
