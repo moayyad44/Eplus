@@ -48,7 +48,7 @@ export default function Reports() {
   return (
     <div>
       <PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} />
-      <div className="mb-2 hidden print:block">
+      <div className={clsx('mb-2 hidden', tab !== 'invoice-details' && 'print:block')}>
         <h1 className="text-xl font-bold">{me?.clinic.name} — {t(`reports.tabs.${tab}`)}</h1>
         <p className="text-sm">{t('common.from')} {range.from} {t('common.to')} {range.to} · {t('common.generatedAt')}: {fmtDateTime(new Date())} · {t('common.printedBy')}: {me?.user.fullName}</p>
       </div>

@@ -4,7 +4,7 @@ export default {
     search: 'رقم الفاتورة، المريض، الهاتف، رقم الملف…', payer: 'الجهة الدافعة', company: 'شركة التأمين', st: { open: 'غير مدفوعة', paid: 'مدفوعة', cancelled: 'ملغاة' },
     allColumns: 'كل الأعمدة', expand: 'فتح كل التفاصيل', collapse: 'طي التفاصيل', invoices: 'عدد الفواتير', ofCancelled: 'منها {{n}} ملغاة (غير محسوبة)', total: 'قيمة الفاتورة',
     insuranceShare: 'حصة التأمين', patientShare: 'حصة المريض', labRevenue: 'قيمة المختبر', labCost: 'كلفة المختبر الخارجي', materialsCost: 'كلفة المواد',
-    truncated: 'عُرضت أول 3000 فاتورة — ضيّق الفترة', invoice: 'الفاتورة', dateTime: 'التاريخ والوقت', patient: 'المريض', nurse: 'الممرض', methodRef: 'طريقة الدفع / المرجع',
+    truncated: 'عُرضت أول 3000 فاتورة — ضيّق الفترة', printItems: 'البنود', printTotals: 'المجموع: {{n}} فاتورة (عدا {{c}} ملغاة)', invoice: 'الفاتورة', dateTime: 'التاريخ والوقت', patient: 'المريض', nurse: 'الممرض', methodRef: 'طريقة الدفع / المرجع',
     visit: 'زيارة', years: 'سنة', sec: { patient: 'المريض والزيارة', services: 'الخدمات والإجراءات والمواد', money: 'المبالغ والدفع والتأمين' },
     dob: 'تاريخ الميلاد', gender: 'الجنس', nationalId: 'الرقم الوطني', visitType: 'نوع الزيارة', complaint: 'الشكوى', vitals: 'العلامات الحيوية', diagnosis: 'التشخيص',
     examination: 'الفحص السريري', plan: 'الخطة العلاجية', prescription: 'الروشيتة', report: 'تقرير المريض', services: 'الكشف / الاستشارة', procedures: 'الإجراءات',
