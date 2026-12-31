@@ -1,0 +1,39 @@
+# Builds the app on GitHub after every change, so the clinic PC (4 GB RAM) only downloads the ready result in
+# update.bat instead of building it for 10–20 minutes. The result goes to the branch «prebuilt/<branch>»,
+# stamped with the source it was built from; update.bat uses it only when the stamp matches its own source.
+name: Prebuilt
+on:
+  push:
+    branches: ['claude/emergencyplus-clinic-system-b944nl', 'main']
+    paths: ['server/**', 'web/**', 'package.json', 'package-lock.json', '.github/workflows/prebuilt.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: prebuilt-${{ github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Type check (a change that does not compile is not published)
+        run: npx -w server prisma generate && npm run typecheck
+      - run: npm run build:docker
+      - name: Publish to prebuilt/${{ github.ref_name }}
+        run: |
+          STAMP=$(git ls-tree HEAD server web package.json package-lock.json | git hash-object --stdin)
+          rm -rf /tmp/pb && mkdir -p /tmp/pb
+          cp -r server/dist /tmp/pb/server-dist
+          cp -r web/dist /tmp/pb/web-dist
+          echo "$STAMP" > /tmp/pb/STAMP
+          cd /tmp/pb
+          git init -q -b pb
+          git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "prebuilt for ${GITHUB_SHA} (${STAMP})"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "pb:refs/heads/prebuilt/${{ github.ref_name }}"
